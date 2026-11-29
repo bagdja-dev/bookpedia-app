@@ -121,6 +121,8 @@ export interface Book {
   originalLink: string | null;
   /** Saklar publikasi level Book, terpisah dari `status` di atas dan dari status publish per-Chapter. */
   publishedAt: string | null;
+  /** Alasan Book diturunkan sistem, mis. `monetization_disabled` (admin mematikan monetisasi). */
+  unpublishedReason: string | null;
   /** Fase 5 (SEO) — override "Maximum Free Chapter" Platform. null = ikut kebijakan Platform. */
   maxFreeChapters: number | null;
   seoTitle: string | null;
@@ -335,4 +337,41 @@ export interface UpdateDisclaimerTemplatePayload {
 
 export interface DeletedResponse {
   deleted: boolean;
+}
+
+/** Monetisasi — sinkron dengan bookpedia-api `dto/studio-pricing.dto.ts`. */
+export type ContentScopeType = 'library' | 'series' | 'book';
+export type ContentPlan = 'monthly' | 'yearly' | 'lifetime';
+
+export interface ContentPrice {
+  id: string;
+  scopeType: ContentScopeType;
+  scopeId: string;
+  plan: ContentPlan;
+  price: number;
+  currency: string;
+  isActive: boolean;
+  authorAmount: number;
+  updatedAt: string;
+}
+
+export interface StudioMonetization {
+  libraryId: string;
+  platformEnabled: boolean;
+  allowLibrarySubscription: boolean;
+  allowSeriesSubscription: boolean;
+  allowBookPurchase: boolean;
+  authorSharePercentage: number | null;
+  partnerReady: boolean;
+  prices: ContentPrice[];
+  allFreeBookIds: string[];
+  minPrice: number;
+  maxPrice: number;
+}
+
+export interface UpsertContentPricePayload {
+  scopeType: ContentScopeType;
+  scopeId: string;
+  plan: ContentPlan;
+  price: number;
 }
