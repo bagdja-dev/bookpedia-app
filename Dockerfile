@@ -71,8 +71,8 @@ EXPOSE 3000
 ENV HOSTNAME="0.0.0.0"
 
 # Env var RUNTIME (server-only, TIDAK di-inline saat build — cukup diisi di
-# Coolify tanpa perlu rebuild image kalau berubah): OAUTH_CLIENT_SECRET,
-# KV_REST_API_URL, KV_REST_API_TOKEN. Jangan hardcode di Dockerfile ini.
+# Coolify tanpa perlu rebuild image kalau berubah): KV_REST_API_URL,
+# KV_REST_API_TOKEN. Jangan hardcode di Dockerfile ini.
 
 # Next.js standalone server sudah termasuk middleware.ts (host-based tenant
 # resolution per-Platform lewat subdomain/custom domain) — tidak butuh proses
