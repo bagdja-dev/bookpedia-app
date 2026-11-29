@@ -548,3 +548,52 @@ export interface ChapterReadDto {
   /** Total komentar Chapter ini, termasuk balasan. */
   commentCount: number;
 }
+
+/** Monetisasi pembaca — sinkron dengan bookpedia-api `monetization/dto/purchase.dto.ts`. */
+export type ContentScopeTypeDto = 'library' | 'series' | 'book';
+export type ContentPlanDto = 'monthly' | 'yearly' | 'lifetime';
+export type ContentOrderStatusDto = 'INITIALIZING' | 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'CANCELLED';
+
+export interface ContentOfferDto {
+  scopeType: ContentScopeTypeDto;
+  scopeId: string;
+  scopeTitle: string;
+  plan: ContentPlanDto;
+  price: number;
+  currency: string;
+}
+
+export interface BookOffersDto {
+  monetized: boolean;
+  isOwner: boolean;
+  access: { scopeType: ContentScopeTypeDto; expiresAt: string | null } | null;
+  offers: ContentOfferDto[];
+}
+
+export interface PurchaseStatusDto {
+  status: ContentOrderStatusDto;
+  accessGranted: boolean;
+  scopeType: ContentScopeTypeDto;
+  scopeId: string;
+  itemTitle: string;
+  continuePath: string | null;
+}
+
+export interface MyPurchasesDto {
+  entitlements: Array<{
+    scopeType: ContentScopeTypeDto;
+    scopeId: string;
+    scopeTitle: string;
+    expiresAt: string | null;
+    active: boolean;
+    path: string | null;
+  }>;
+  orders: Array<{
+    id: string;
+    itemTitle: string;
+    price: number;
+    status: ContentOrderStatusDto;
+    createdAt: string;
+    paidAt: string | null;
+  }>;
+}

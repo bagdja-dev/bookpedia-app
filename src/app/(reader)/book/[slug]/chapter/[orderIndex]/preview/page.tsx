@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, BookOpen, LogIn } from 'lucide-react';
 
 import { SafeImage } from '@/components/safe-image';
+import { PurchaseOffers } from '@/components/reader/purchase-offers';
 import { getPlatformSlug } from '@/lib/platform';
 import { getPlatformConfig, publicFetch } from '@/lib/public-api';
 import { getSession } from '@/lib/session';
@@ -13,6 +14,7 @@ import type { ChapterPreviewDto } from '@/lib/public-types';
 
 interface ChapterPreviewPageProps {
   params: Promise<{ slug: string; orderIndex: string }>;
+  searchParams?: Promise<{ paywall?: string }>;
 }
 
 async function loadPreview(slug: string, orderIndex: string) {
@@ -56,8 +58,11 @@ export async function generateMetadata({ params }: ChapterPreviewPageProps): Pro
  * (panjang diatur Platform), lalu ajakan login untuk lanjut membaca. Isi Chapter utuh
  * tidak pernah dimuat di sini.
  */
-export default async function ChapterPreviewPage({ params }: ChapterPreviewPageProps) {
+export default async function ChapterPreviewPage({ params, searchParams }: ChapterPreviewPageProps) {
   const { slug, orderIndex } = await params;
+  // `paywall=1`: dialihkan dari halaman chapter karena Book berbayar dan
+  // pembaca belum punya akses — tampilkan pilihan beli, bukan "Lanjut membaca".
+  const paywall = (await searchParams)?.paywall === '1';
   const { config, chapter } = await loadPreview(slug, orderIndex);
   if (!chapter) {
     notFound();
@@ -129,6 +134,11 @@ export default async function ChapterPreviewPage({ params }: ChapterPreviewPageP
         </div>
       )}
 
+      {!chapter.isFree && (
+        <PurchaseOffers platformSlug={config.slug} bookSlug={chapter.book.slug} variant="paywall" />
+      )}
+
+      {!paywall && (
       <div className="mt-8 flex flex-col items-center gap-3 rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)] px-6 py-8 text-center">
         <p className="text-sm text-[var(--reader-muted)]">
           {canContinue
@@ -146,6 +156,7 @@ export default async function ChapterPreviewPage({ params }: ChapterPreviewPageP
           Lihat detail buku
         </Link>
       </div>
+      )}
     </div>
     </div>
   );

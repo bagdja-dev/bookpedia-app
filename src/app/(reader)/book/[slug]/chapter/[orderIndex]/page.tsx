@@ -69,22 +69,20 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
   const platformSlug = await getPlatformSlug();
   const apiPath = `/public/platforms/${platformSlug}/books/${slug}/chapters/${orderIndex}`;
 
-  const [config, preview, bookDetail] = await Promise.all([
+  const [config, preview, publicBookDetail] = await Promise.all([
     getPlatformConfig(platformSlug),
     publicFetch<ChapterPreviewDto>(`${apiPath}/preview`),
     publicFetch<BookDetailDto>(`/public/platforms/${platformSlug}/books/${slug}`),
   ]);
 
-  if (!preview) {
-    notFound();
-  }
-
   let chapter: ChapterReadDto | null;
-  if (preview.isFree) {
+  let bookDetail = publicBookDetail;
+  if (preview?.isFree) {
     chapter = await publicFetch<ChapterReadDto>(apiPath);
   } else {
     const { token } = await getSession();
     if (!token) {
+      if (!preview) notFound();
       redirect(`${chapterPath}/preview`);
     }
     const result = await authedFetch<ChapterReadDto>(apiPath, token);
@@ -92,7 +90,16 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
       // Token kedaluwarsa/tidak valid — login ulang lalu kembali ke Chapter ini.
       redirect(`/auth/login?next=${encodeURIComponent(chapterPath)}`);
     }
+    if (result.status === 403 && preview) {
+      // Book berbayar & pembaca belum punya akses (PAYMENT_REQUIRED).
+      redirect(`${chapterPath}/preview?paywall=1`);
+    }
     chapter = result.data;
+    // Book diturunkan karena monetisasi dimatikan: hanya pembeli yang bisa
+    // membuka (preview & detail publik 404) — ambil detail dengan token.
+    if (!preview && chapter && !bookDetail) {
+      bookDetail = (await authedFetch<BookDetailDto>(`/public/platforms/${platformSlug}/books/${slug}`, token)).data;
+    }
   }
 
   if (!chapter) {

@@ -12,13 +12,15 @@ import { ChapterCommentsButton } from '@/components/reader/chapter-comments-butt
 import { BookSlider } from '@/components/reader/book-slider';
 import { AdSlot } from '@/components/reader/ad-slot';
 import { DonationCallout } from '@/components/reader/donation-callout';
+import { PurchaseOffers } from '@/components/reader/purchase-offers';
 import { BookCollectionAction } from '@/components/reader/book-collection-action';
 import { BookShareButton } from '@/components/reader/book-share-button';
 import { BOOK_STATUS_LABEL } from '@/lib/status';
 import { BOOK_TYPE_BADGE_LABEL, formatBookByline, formatBookBylinePrefix } from '@/lib/book-byline';
 import { buildSimilarBooksHref } from '@/lib/book-filter-href';
 import { getPlatformSlug } from '@/lib/platform';
-import { getPlatformConfig, publicFetch } from '@/lib/public-api';
+import { authedFetch, getPlatformConfig, publicFetch } from '@/lib/public-api';
+import { getSession } from '@/lib/session';
 import { resolveOriginFromHeaders } from '@/lib/resolve-origin';
 import { buildSocialMetadata, resolveSeoTemplates, toAbsoluteUrl, toJsonLdScript } from '@/lib/seo';
 import type { BookDetailDto, SimilarBooksResponse } from '@/lib/public-types';
@@ -102,12 +104,20 @@ function getSafeExternalUrl(value: string | null): string | null {
 export default async function BookDetailPage({ params }: BookPageProps) {
   const { slug: bookSlug } = await params;
   const platformSlug = await getPlatformSlug();
-  const [config, book, similarBooks] = await Promise.all([
+  const bookPath = `/public/platforms/${platformSlug}/books/${bookSlug}`;
+  const [config, publicBook, similarBooks] = await Promise.all([
     getPlatformConfig(platformSlug),
-    publicFetch<BookDetailDto>(`/public/platforms/${platformSlug}/books/${bookSlug}`),
-    publicFetch<SimilarBooksResponse>(`/public/platforms/${platformSlug}/books/${bookSlug}/similar`),
+    publicFetch<BookDetailDto>(bookPath),
+    publicFetch<SimilarBooksResponse>(`${bookPath}/similar`),
   ]);
 
+  // Book yang diturunkan karena monetisasi dimatikan tetap bisa dibuka
+  // pembelinya (M-D6) — detail publik 404, coba dengan token pembaca.
+  let book = publicBook;
+  if (!book) {
+    const { token } = await getSession();
+    if (token) book = (await authedFetch<BookDetailDto>(bookPath, token)).data;
+  }
   if (!book) {
     notFound();
   }
@@ -448,6 +458,8 @@ export default async function BookDetailPage({ params }: BookPageProps) {
           </div>
         </div>
       </div>
+
+      <PurchaseOffers platformSlug={platformSlug} bookSlug={book.slug} />
 
       {book.sinopsis && (
         <section className="mt-8 w-full rounded-2xl border border-[var(--reader-border)] bg-[var(--reader-surface)] p-5 sm:p-6">
