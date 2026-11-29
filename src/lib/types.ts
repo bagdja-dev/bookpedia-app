@@ -375,3 +375,41 @@ export interface UpsertContentPricePayload {
   plan: ContentPlan;
   price: number;
 }
+
+/** Laporan monetisasi — sinkron dengan bookpedia-api `dto/report.dto.ts`. */
+export type ContentOrderStatus = 'INITIALIZING' | 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'CANCELLED';
+
+export interface ContentOrderReportItem {
+  id: string;
+  libraryId: string;
+  libraryName: string;
+  itemTitle: string;
+  scopeType: ContentScopeType;
+  plan: ContentPlan;
+  price: number;
+  authorAmount: number;
+  authorSharePercentage: number;
+  status: ContentOrderStatus;
+  accessGranted: boolean;
+  paymentRequestId: string | null;
+  createdAt: string;
+  paidAt: string | null;
+}
+
+export interface ContentOrderReportPage {
+  data: ContentOrderReportItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface StudioSales {
+  summary: {
+    paidCount: number;
+    grossAmount: number;
+    authorAmount: number;
+    authorAmountLast30Days: number;
+    activeReaders: number;
+  };
+  orders: ContentOrderReportPage;
+}

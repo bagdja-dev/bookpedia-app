@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { toast } from 'sonner';
 import { BadgeDollarSign, BookOpen, Info, Rows3, Store } from 'lucide-react';
 
@@ -242,7 +243,12 @@ export default function StudioMonetizationPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold"><BadgeDollarSign className="h-6 w-6" /> Harga & Penjualan</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="flex items-center gap-2 text-2xl font-semibold"><BadgeDollarSign className="h-6 w-6" /> Harga & Penjualan</h1>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard/monetization/sales">Lihat penjualan</Link>
+          </Button>
+        </div>
         <p className="text-sm text-muted-foreground">
           Jual langganan Studio, langganan Series, atau Book. Pembaca membayar lewat Bagdja Pay, dan bagian Anda masuk
           otomatis ke wallet Bagdja Anda saat pembayaran lunas.
