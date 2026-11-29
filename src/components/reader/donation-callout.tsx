@@ -27,7 +27,9 @@ export function DonationCallout({
           {settings.title}
         </h2>
         <p className="mt-1 whitespace-pre-line text-sm text-[var(--reader-muted)]">{settings.description}</p>
-        <p className="mt-2 text-xs text-[var(--reader-muted)]">Donasi sukarela untuk operasional platform, bukan untuk penulis atau buku tertentu.</p>
+        {settings.disclaimer?.trim() && (
+          <p className="mt-2 whitespace-pre-line text-xs text-[var(--reader-muted)]">{settings.disclaimer}</p>
+        )}
       </div>
     </div>
   );

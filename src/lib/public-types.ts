@@ -208,6 +208,7 @@ export interface PublicDonationOption {
 export interface PublicDonationSettings {
   title: string;
   description: string;
+  disclaimer?: string;
   buttonLabel: string;
   locations: DonationLocation[];
   options: PublicDonationOption[];

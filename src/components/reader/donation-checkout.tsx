@@ -103,6 +103,9 @@ export function DonationCheckout({
               {settings.title}
             </Heading>
             <p className="mt-2 whitespace-pre-line text-sm text-[var(--reader-muted)]">{settings.description}</p>
+            {settings.disclaimer?.trim() && (
+              <p className="mt-2 whitespace-pre-line text-xs text-[var(--reader-muted)]">{settings.disclaimer}</p>
+            )}
           </div>
         </div>
       )}
