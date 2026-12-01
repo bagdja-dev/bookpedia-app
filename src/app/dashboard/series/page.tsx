@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Plus, Search, Trash2, X } from 'lucide
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { MonetizeButton } from '@/components/monetize-button';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import type { BookCatalogDto } from '@/lib/public-types';
@@ -379,7 +380,10 @@ export default function SeriesPage() {
                     placeholder="Masukkan nama series"
                   />
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {!isDraftSeries && (
+                    <MonetizeButton scopeType="series" scopeId={selectedId} targetName={selectedSeries?.nama ?? selectedName} />
+                  )}
                   {!isDraftSeries && (
                     <Button variant="outline" onClick={() => setDeleteDialogOpen(true)} disabled={deleting} className="gap-2">
                       <Trash2 className="h-4 w-4" />

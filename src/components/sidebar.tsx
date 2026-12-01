@@ -10,7 +10,7 @@ const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/dashboard/books', label: 'Book & Chapter', icon: Library },
   { href: '/dashboard/series', label: 'Series', icon: Rows3 },
-  { href: '/dashboard/monetization', label: 'Harga & Penjualan', icon: BadgeDollarSign },
+  { href: '/dashboard/monetization/sales', label: 'Penjualan', icon: BadgeDollarSign },
   { href: '/dashboard/inbox', label: 'Inbox', icon: MessageCircle },
   { href: '/dashboard/disclaimer-templates', label: 'Template Disclaimer', icon: FileText },
 ];

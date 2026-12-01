@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowUp, ArrowDown, Eye, EyeOff, FileText, Pencil, Plus, Tra
 
 import { BookPromotionsEditor } from '@/components/book-promotions-editor';
 import { LoadingSpinner } from '@/components/loading-spinner';
+import { MonetizeButton } from '@/components/monetize-button';
 import { StarRatingDisplay } from '@/components/reader/star-rating-display';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -334,7 +335,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
               </div>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <MonetizeButton scopeType="book" scopeId={book.id} targetName={book.judul} />
             <Button
               variant={book.publishedAt ? 'outline' : 'default'}
               disabled={publishingBook}

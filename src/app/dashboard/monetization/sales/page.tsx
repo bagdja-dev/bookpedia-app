@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ChartColumn } from 'lucide-react';
+import { ChartColumn } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { apiClient, ApiError } from '@/lib/api-client';
@@ -49,12 +48,10 @@ export default function StudioSalesPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="space-y-2">
-        <Link href="/dashboard/monetization" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline">
-          <ArrowLeft className="h-4 w-4" /> Harga & Penjualan
-        </Link>
         <h1 className="flex items-center gap-2 text-2xl font-semibold"><ChartColumn className="h-6 w-6" /> Penjualan</h1>
         <p className="text-sm text-muted-foreground">
-          Bagian Anda masuk otomatis ke wallet Bagdja Anda saat pembayaran lunas.
+          Bagian Anda masuk otomatis ke wallet Bagdja Anda saat pembayaran lunas. Harga diatur lewat tombol
+          Monetize di Pengaturan (langganan Studio), di halaman Series, dan di detail Book.
         </p>
       </div>
 
