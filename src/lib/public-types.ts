@@ -1,3 +1,4 @@
+import type { PublicInteractiveBlock } from '@/lib/interactive-blocks';
 /**
  * Kontrak endpoint PUBLIK `bookpedia-api` (prefix `/public/`) — lihat
  * plan/bookpedia/execution-plan.md Fase 2. JANGAN diubah sepihak dari sisi
@@ -266,6 +267,8 @@ export interface PlatformProfileDto {
   enableChapterStructure: boolean;
   /** Konten Chapter fase 2 — lampiran file unduhan (privat). */
   enableChapterAttachment: boolean;
+  /** Konten Chapter fase 3 — blok interaktif, Workbook, Tugas Pembaca. */
+  enableInteractiveBlock: boolean;
   /** Template anatomi bab efektif Platform. */
   chapterTemplate: ChapterTemplateSection[];
   /** Perlindungan konten — atribusi (potongan + tautan sumber) saat isi Chapter disalin. */
@@ -561,6 +564,8 @@ export interface ChapterReadDto {
   commentCount: number;
   /** Konten edukasi fase 2 — referensi Chapter (kosong bila tidak ada; opsional untuk API lama). */
   references?: ChapterReference[];
+  /** Konten edukasi fase 3 — blok interaktif aktif (render di `div[data-block-id]`). */
+  blocks?: PublicInteractiveBlock[];
 }
 
 /** Monetisasi pembaca — sinkron dengan bookpedia-api `monetization/dto/purchase.dto.ts`. */

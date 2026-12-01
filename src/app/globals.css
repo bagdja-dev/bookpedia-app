@@ -341,3 +341,49 @@
 .chapter-content h2[id] {
   scroll-margin-top: 5rem;
 }
+
+/* Konten edukasi fase 3 — penanda blok interaktif di EDITOR (di reader diganti
+ * komponen React lewat portal; lihat highlightable-chapter.tsx). */
+.ProseMirror div[data-block-id] {
+  margin: 1.25em 0;
+  border: 1.5px dashed color-mix(in srgb, var(--primary, #2563eb) 55%, transparent);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--primary, #2563eb) 5%, transparent);
+  padding: 0.85em 1em;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 0.9em;
+  line-height: 1.4;
+}
+.ProseMirror div[data-block-id]::before {
+  font-weight: 600;
+  content: '🧩  ' attr(data-block-title);
+}
+.ProseMirror div[data-block-type='checklist']::before { content: '☑️  Checklist · ' attr(data-block-title); }
+.ProseMirror div[data-block-type='text']::before { content: '✏️  Isian · ' attr(data-block-title); }
+.ProseMirror div[data-block-type='worksheet']::before { content: '📊  Worksheet · ' attr(data-block-title); }
+.ProseMirror div[data-block-type='evidence']::before { content: '📎  Unggah bukti · ' attr(data-block-title); }
+.ProseMirror div[data-block-type='assignment']::before { content: '🎯  Tugas Lapangan · ' attr(data-block-title); }
+.ProseMirror div[data-block-id].ProseMirror-selectednode {
+  outline: 2px solid var(--primary, #2563eb);
+  outline-offset: 2px;
+}
+
+/* Reader: blok interaktif dirender React di dalam `div[data-block-id]` — netralkan
+ * tipografi bacaan (indentasi, jarak paragraf, gaya tabel isi Chapter). */
+.chapter-content div[data-block-id] p {
+  margin-bottom: 0;
+  text-indent: 0;
+}
+.chapter-content div[data-block-id] table {
+  display: table;
+  margin: 0;
+  font-size: inherit;
+}
+.chapter-content div[data-block-id] th,
+.chapter-content div[data-block-id] td {
+  min-width: 7rem;
+  padding: 0;
+}
+.chapter-content div[data-block-id] th {
+  padding: 0.375rem 0.5rem;
+}

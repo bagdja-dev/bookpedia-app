@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Bookmark, Highlighter, LayoutDashboard, LogOut, MessageCircle, ShoppingBag, User } from 'lucide-react';
+import { BookOpen, Bookmark, ClipboardList, Highlighter, LayoutDashboard, LogOut, MessageCircle, ShoppingBag, User } from 'lucide-react';
 
 import { useAuth } from '@/hooks/use-auth';
 import { apiClient } from '@/lib/api-client';
@@ -33,9 +33,11 @@ interface ReaderAuthNavProps {
    * sebelum config kebaca).
    */
   lockStudio: boolean;
+  /** Konten edukasi fase 3 — tampilkan menu Workbook bila Platform mengaktifkan blok interaktif. */
+  showWorkbook?: boolean;
 }
 
-export function ReaderAuthNav({ lockStudio }: ReaderAuthNavProps) {
+export function ReaderAuthNav({ lockStudio, showWorkbook = false }: ReaderAuthNavProps) {
   const { user, isLoggedIn, loading } = useAuth();
   const pathname = usePathname();
 
@@ -147,6 +149,14 @@ export function ReaderAuthNav({ lockStudio }: ReaderAuthNavProps) {
               Highlight Saya
             </Link>
           </DropdownMenuItem>
+          {showWorkbook && (
+            <DropdownMenuItem asChild className="focus:bg-[#fbf6ee] focus:text-[#c1502e]">
+              <Link href="/my/workbook">
+                <ClipboardList />
+                Workbook Saya
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem asChild className="focus:bg-[#fbf6ee] focus:text-[#c1502e]">
             <Link href="/my/purchases">
               <ShoppingBag />

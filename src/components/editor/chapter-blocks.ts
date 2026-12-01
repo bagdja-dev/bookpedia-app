@@ -29,6 +29,9 @@ declare module '@tiptap/core' {
     attachment: {
       insertAttachment: (attrs: { id: string; fileName: string; fileSize: number }) => ReturnType;
     };
+    interactiveBlock: {
+      insertInteractiveBlock: (attrs: { id: string; type: string; title: string }) => ReturnType;
+    };
   }
 }
 
@@ -110,6 +113,56 @@ export const Attachment = Node.create({
   addCommands() {
     return {
       insertAttachment:
+        (attrs) =>
+        ({ commands }) =>
+          commands.insertContent({ type: this.name, attrs }),
+    };
+  },
+});
+
+/**
+ * Penanda blok interaktif `<div data-block-id data-block-type data-block-title></div>`
+ * (fase 3). Konfigurasi blok disimpan di API (`chapter_interactive_block`),
+ * HTML hanya memegang id; judul di atribut hanya untuk tampilan editor.
+ */
+export const InteractiveBlockNode = Node.create({
+  name: 'interactiveBlock',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      id: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-block-id'),
+        renderHTML: (attributes) => ({ 'data-block-id': attributes.id as string }),
+      },
+      type: {
+        default: 'text',
+        parseHTML: (element) => element.getAttribute('data-block-type') ?? 'text',
+        renderHTML: (attributes) => ({ 'data-block-type': attributes.type as string }),
+      },
+      title: {
+        default: '',
+        parseHTML: (element) => element.getAttribute('data-block-title') ?? '',
+        renderHTML: (attributes) => ({ 'data-block-title': attributes.title as string }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-block-id]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes)];
+  },
+
+  addCommands() {
+    return {
+      insertInteractiveBlock:
         (attrs) =>
         ({ commands }) =>
           commands.insertContent({ type: this.name, attrs }),

@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect, useRef, useState } from 'react';
+import { use, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -26,6 +26,8 @@ import { apiClient, ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { CHAPTER_STATUS_LABEL, CHAPTER_STATUS_VARIANT } from '@/lib/status';
 import type { Chapter, ChapterAttachment } from '@/lib/types';
+import type { ChapterBlockApi } from '@/components/rich-text-editor';
+import type { StudioInteractiveBlock } from '@/lib/interactive-blocks';
 import { ChapterReferencesButton } from '@/components/editor/chapter-references-dialog';
 import { usePlatformContext } from '@/context/platform-context';
 
@@ -38,6 +40,7 @@ const REMOVED_ELEMENT_LABEL: Record<NonNullable<Chapter['removedDisabledElements
   external_image: 'gambar dari luar storage Bagdja',
   callout: 'kotak berlabel baru/berubah',
   attachment: 'lampiran yang bukan milik Chapter ini',
+  interactive_block: 'blok interaktif baru/yang bukan milik Chapter ini',
 };
 
 async function uploadChapterAttachment(bookId: string, chapterId: string, file: File): Promise<ChapterAttachment> {
@@ -103,6 +106,17 @@ export default function ChapterEditorPage({
   const router = useRouter();
   const { config } = usePlatformContext();
   const isManualMode = config.studioEditMode === 'manual';
+
+  // Blok interaktif Chapter ini (konten edukasi fase 3) — dibuat via API, penandanya di HTML.
+  const blockApi = useMemo<ChapterBlockApi>(() => {
+    const base = `/books/${bookId}/chapters/${chapterId}/blocks`;
+    return {
+      list: () => apiClient<StudioInteractiveBlock[]>(base),
+      create: (draft) => apiClient<StudioInteractiveBlock>(base, { method: 'POST', body: JSON.stringify(draft) }),
+      update: (id, draft) =>
+        apiClient<StudioInteractiveBlock>(`${base}/${id}`, { method: 'PATCH', body: JSON.stringify({ title: draft.title, config: draft.config }) }),
+    };
+  }, [bookId, chapterId]);
 
   const [chapters, setChapters] = useState<Chapter[] | null>(null);
   const [chapter, setChapter] = useState<Chapter | null>(null);
@@ -383,7 +397,9 @@ export default function ChapterEditorPage({
           link: config.enableChapterLink,
           structure: config.enableChapterStructure,
           attachment: config.enableChapterAttachment,
+          interactive: config.enableInteractiveBlock,
         }}
+        blockApi={blockApi}
         template={config.chapterTemplate}
         onUploadAttachment={(file) => uploadChapterAttachment(bookId, chapterId, file)}
       />

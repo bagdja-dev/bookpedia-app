@@ -81,7 +81,7 @@ export default async function ReaderLayout({ children }: { children: ReactNode }
           <SearchBar />
 
           <div className="ml-auto flex items-center gap-3">
-            <ReaderAuthNav lockStudio={config.lockStudio} />
+            <ReaderAuthNav lockStudio={config.lockStudio} showWorkbook={config.enableInteractiveBlock} />
           </div>
         </div>
       </header>

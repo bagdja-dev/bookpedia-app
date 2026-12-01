@@ -202,6 +202,10 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
         }}
         className="reading-text chapter-content text-[var(--reader-foreground)]"
         attachmentBasePath={`/public/platforms/${encodeURIComponent(platformSlug)}/books/${encodeURIComponent(slug)}/chapters/${chapter.orderIndex}/attachments`}
+        blocks={chapter.blocks ?? []}
+        blockContext={{ platformSlug, bookSlug: slug, orderIndex: chapter.orderIndex }}
+        blocksEnabled={config.enableInteractiveBlock}
+        loginHref={`/auth/login?next=${encodeURIComponent(chapterPath)}`}
       />
 
       {references.length > 0 && (

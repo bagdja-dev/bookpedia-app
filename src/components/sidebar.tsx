@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BadgeDollarSign, BookOpen, ChevronLeft, ChevronRight, LayoutDashboard, Library, MessageCircle, Rows3, Settings, FileText } from 'lucide-react';
+import { BadgeDollarSign, BookOpen, ChevronLeft, ChevronRight, ClipboardCheck, LayoutDashboard, Library, MessageCircle, Rows3, Settings, FileText } from 'lucide-react';
+
+import { usePlatformContext } from '@/context/platform-context';
 
 import { cn } from '@/lib/utils';
 
@@ -12,6 +14,7 @@ const NAV_ITEMS = [
   { href: '/dashboard/series', label: 'Series', icon: Rows3 },
   { href: '/dashboard/monetization/sales', label: 'Penjualan', icon: BadgeDollarSign },
   { href: '/dashboard/inbox', label: 'Inbox', icon: MessageCircle },
+  { href: '/dashboard/assignments', label: 'Tugas Pembaca', icon: ClipboardCheck, requiresInteractive: true },
   { href: '/dashboard/disclaimer-templates', label: 'Template Disclaimer', icon: FileText },
 ];
 
@@ -28,6 +31,9 @@ interface SidebarProps {
 
 export function Sidebar({ title, icon, isOpen, onClose, collapsed, onToggleCollapsed }: SidebarProps) {
   const pathname = usePathname();
+  const { config } = usePlatformContext();
+  // Konten edukasi fase 3 — menu Tugas Pembaca hanya bila Platform mengaktifkan blok interaktif.
+  const navItems = NAV_ITEMS.filter((item) => !('requiresInteractive' in item) || config.enableInteractiveBlock);
 
   return (
     <>
@@ -54,7 +60,7 @@ export function Sidebar({ title, icon, isOpen, onClose, collapsed, onToggleColla
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 p-3">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const active = pathname.startsWith(item.href);
             const Icon = item.icon;
             return (

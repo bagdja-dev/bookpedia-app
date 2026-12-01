@@ -11,6 +11,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Columns3,
   LayoutTemplate,
+  Puzzle,
+  Settings2,
   Loader2,
   Paperclip,
   SquareDashed,
@@ -24,7 +26,9 @@ import {
   Unlink,
 } from 'lucide-react';
 
-import { Attachment, Callout, CALLOUT_KINDS, CALLOUT_LABEL, type CalloutKind } from '@/components/editor/chapter-blocks';
+import { Attachment, Callout, CALLOUT_KINDS, CALLOUT_LABEL, InteractiveBlockNode, type CalloutKind } from '@/components/editor/chapter-blocks';
+import { InteractiveBlockDialog, type BlockDraft } from '@/components/editor/interactive-block-dialog';
+import { BLOCK_TYPE_LABEL, INTERACTIVE_BLOCK_TYPES, type InteractiveBlockType, type StudioInteractiveBlock } from '@/lib/interactive-blocks';
 import { ImageInsertDialog, TextPromptDialog, validateLinkHref } from '@/components/editor/chapter-media-dialogs';
 import { hasLockedNodes, LockedContent, stripDisabledPastedHtml } from '@/components/editor/locked-content-extension';
 import { cn } from '@/lib/utils';
@@ -39,6 +43,15 @@ export interface ChapterContentFeatures {
   structure: boolean;
   /** Fase 2 — lampiran file. */
   attachment: boolean;
+  /** Fase 3 — blok interaktif. */
+  interactive: boolean;
+}
+
+/** API blok interaktif Chapter yang sedang diedit (Studio). */
+export interface ChapterBlockApi {
+  list: () => Promise<StudioInteractiveBlock[]>;
+  create: (draft: BlockDraft) => Promise<StudioInteractiveBlock>;
+  update: (id: string, draft: BlockDraft) => Promise<StudioInteractiveBlock>;
 }
 
 export interface UploadedAttachment {
@@ -52,7 +65,7 @@ export interface ChapterTemplateSection {
   hint: string;
 }
 
-const NO_FEATURES: ChapterContentFeatures = { image: false, table: false, link: false, structure: false, attachment: false };
+const NO_FEATURES: ChapterContentFeatures = { image: false, table: false, link: false, structure: false, attachment: false, interactive: false };
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
@@ -98,6 +111,8 @@ interface RichTextEditorProps {
   template?: ChapterTemplateSection[];
   /** Unggah lampiran ke Chapter yang sedang diedit (fitur lampiran). */
   onUploadAttachment?: (file: File) => Promise<UploadedAttachment>;
+  /** Blok interaktif Chapter yang sedang diedit (fitur blok interaktif). */
+  blockApi?: ChapterBlockApi;
 }
 
 function ToolbarSeparator() {
@@ -146,6 +161,8 @@ interface MediaToolbarProps {
   onInsertTemplate?: () => void;
   onPickAttachment?: () => void;
   uploadingAttachment: boolean;
+  onAddBlock?: (type: InteractiveBlockType) => void;
+  onConfigureBlock?: () => void;
 }
 
 /** Tombol media (sesuai fitur Platform) + tombol kontekstual saat kursor di tabel/gambar/tautan. */
@@ -159,6 +176,8 @@ function MediaToolbarButtons({
   onInsertTemplate,
   onPickAttachment,
   uploadingAttachment,
+  onAddBlock,
+  onConfigureBlock,
 }: MediaToolbarProps) {
   const state = useEditorState({
     editor,
@@ -169,10 +188,13 @@ function MediaToolbarButtons({
       inCallout: current.isActive('callout'),
       calloutKind: (current.getAttributes('callout').kind as CalloutKind | undefined) ?? null,
       onAttachment: current.isActive('attachment'),
+      onBlock: current.isActive('interactiveBlock'),
     }),
   });
-  const anyFeature = features.image || features.table || features.link || features.structure || features.attachment;
-  if (!anyFeature && !state.inTable && !state.onImage && !state.onLink && !state.inCallout && !state.onAttachment) return null;
+  const anyFeature = features.image || features.table || features.link || features.structure || features.attachment || features.interactive;
+  if (!anyFeature && !state.inTable && !state.onImage && !state.onLink && !state.inCallout && !state.onAttachment && !state.onBlock) {
+    return null;
+  }
 
   return (
     <>
@@ -212,6 +234,41 @@ function MediaToolbarButtons({
         <ToolbarButton title="Lampirkan file" disabled={disabled || uploadingAttachment} onClick={onPickAttachment}>
           {uploadingAttachment ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Paperclip className="h-3.5 w-3.5" />}
         </ToolbarButton>
+      )}
+      {features.interactive && onAddBlock && (
+        <label className="flex items-center gap-1 text-muted-foreground" title="Sisipkan blok interaktif">
+          <Puzzle className="h-3.5 w-3.5" aria-hidden="true" />
+          <select
+            aria-label="Sisipkan blok interaktif"
+            disabled={disabled}
+            value=""
+            onMouseDown={(event) => event.stopPropagation()}
+            onChange={(event) => {
+              const type = event.target.value as InteractiveBlockType | '';
+              if (type) onAddBlock(type);
+            }}
+            className="h-7 rounded-md border bg-background px-1.5 text-xs disabled:opacity-40"
+          >
+            <option value="">Blok interaktif…</option>
+            {INTERACTIVE_BLOCK_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {BLOCK_TYPE_LABEL[type]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {state.onBlock && (
+        <>
+          {features.interactive && onConfigureBlock && (
+            <ToolbarButton title="Atur blok" disabled={disabled} onClick={onConfigureBlock}>
+              <Settings2 className="h-3.5 w-3.5" />
+            </ToolbarButton>
+          )}
+          <ToolbarButton title="Hapus blok (isian pembaca tetap tersimpan)" disabled={disabled} onClick={() => editor.chain().focus().deleteSelection().run()}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </ToolbarButton>
+        </>
       )}
       {state.onAttachment && (
         <ToolbarButton title="Hapus lampiran" disabled={disabled} onClick={() => editor.chain().focus().deleteSelection().run()}>
@@ -433,6 +490,7 @@ export function RichTextEditor({
   features = NO_FEATURES,
   template = [],
   onUploadAttachment,
+  blockApi,
 }: RichTextEditorProps) {
   const [wordCount, setWordCount] = useState(() => countWords(value));
   const [characterCount, setCharacterCount] = useState(() => value.replace(/<[^>]*>/g, '').length);
@@ -441,10 +499,19 @@ export function RichTextEditor({
   const [altDialogOpen, setAltDialogOpen] = useState(false);
   const [lockedPresent, setLockedPresent] = useState(false);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const [blocks, setBlocks] = useState<Map<string, StudioInteractiveBlock>>(new Map());
+  const [blockDraft, setBlockDraft] = useState<(BlockDraft & { id?: string }) | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
 
-  const { image: imageOn, table: tableOn, link: linkOn, structure: structureOn, attachment: attachmentOn } = features;
+  const {
+    image: imageOn,
+    table: tableOn,
+    link: linkOn,
+    structure: structureOn,
+    attachment: attachmentOn,
+    interactive: interactiveOn,
+  } = features;
   // Node dari fitur yang OFF tetap di-parse (supaya isi lama tidak hilang) tapi dikunci.
   const lockedNodeTypes = useMemo(
     () => [
@@ -452,9 +519,24 @@ export function RichTextEditor({
       ...(tableOn ? [] : ['table']),
       ...(structureOn ? [] : ['callout']),
       ...(attachmentOn ? [] : ['attachment']),
+      ...(interactiveOn ? [] : ['interactiveBlock']),
     ],
-    [imageOn, tableOn, structureOn, attachmentOn],
+    [imageOn, tableOn, structureOn, attachmentOn, interactiveOn],
   );
+
+  useEffect(() => {
+    if (!blockApi) return;
+    let cancelled = false;
+    void blockApi
+      .list()
+      .then((list) => {
+        if (!cancelled) setBlocks(new Map(list.map((block) => [block.id, block])));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [blockApi]);
 
   const editor = useEditor(
     {
@@ -477,6 +559,7 @@ export function RichTextEditor({
         TableKit.configure({ table: { resizable: false } }),
         Callout,
         Attachment,
+        InteractiveBlockNode,
         LockedContent.configure({ lockedNodeTypes }),
       ],
       content: value || '',
@@ -496,8 +579,33 @@ export function RichTextEditor({
           stripDisabledPastedHtml(html, { image: imageOn, table: tableOn, link: linkOn, structure: structureOn }),
       },
     },
-    [imageOn, tableOn, linkOn, structureOn, attachmentOn],
+    [imageOn, tableOn, linkOn, structureOn, attachmentOn, interactiveOn],
   );
+
+  async function handleSaveBlock(draft: BlockDraft & { id?: string }) {
+    if (!editor || !blockApi) return;
+    if (draft.id) {
+      const updated = await blockApi.update(draft.id, draft);
+      setBlocks((current) => new Map(current).set(updated.id, updated));
+      editor.chain().focus().updateAttributes('interactiveBlock', { title: updated.title }).run();
+      toast.success('Blok diperbarui.');
+      return;
+    }
+    const created = await blockApi.create(draft);
+    setBlocks((current) => new Map(current).set(created.id, created));
+    editor.chain().focus().insertInteractiveBlock({ id: created.id, type: created.type, title: created.title }).run();
+  }
+
+  function configureSelectedBlock() {
+    if (!editor) return;
+    const id = String(editor.getAttributes('interactiveBlock').id ?? '');
+    const block = blocks.get(id);
+    if (!block) {
+      toast.error('Data blok belum termuat. Coba lagi sebentar.');
+      return;
+    }
+    setBlockDraft({ id: block.id, type: block.type, title: block.title, config: block.config });
+  }
 
   async function handleAttachmentPicked(file: File) {
     if (!editor || !onUploadAttachment) return;
@@ -560,6 +668,8 @@ export function RichTextEditor({
             }
             onPickAttachment={onUploadAttachment ? () => attachmentInputRef.current?.click() : undefined}
             uploadingAttachment={uploadingAttachment}
+            onAddBlock={blockApi ? (type) => setBlockDraft({ type, title: '', config: {} as BlockDraft['config'] }) : undefined}
+            onConfigureBlock={blockApi ? configureSelectedBlock : undefined}
           />
         )}
       </div>
@@ -567,7 +677,7 @@ export function RichTextEditor({
         <div className="flex items-start gap-2 border-b bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <p>
-            Chapter ini memuat elemen (gambar, tabel, kotak berlabel, atau lampiran) dari fitur yang sudah dinonaktifkan admin Platform. Elemen bergaris putus-putus tetap tampil untuk pembaca, tetapi
+            Chapter ini memuat elemen (gambar, tabel, kotak berlabel, lampiran, atau blok interaktif) dari fitur yang sudah dinonaktifkan admin Platform. Elemen bergaris putus-putus tetap tampil untuk pembaca, tetapi
             hanya bisa dihapus.
           </p>
         </div>
@@ -594,6 +704,7 @@ export function RichTextEditor({
           if (picked) void handleAttachmentPicked(picked);
         }}
       />
+      <InteractiveBlockDialog draft={blockDraft} onClose={() => setBlockDraft(null)} onSave={handleSaveBlock} />
       <ImageInsertDialog
         file={pendingImage}
         onClose={() => setPendingImage(null)}

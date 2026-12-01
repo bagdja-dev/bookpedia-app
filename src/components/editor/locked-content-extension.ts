@@ -104,8 +104,8 @@ export function hasLockedNodes(doc: ProseMirrorNode, lockedNodeTypes: string[]):
 
 /**
  * Buang elemen dari fitur yang nonaktif dari HTML tempelan (tabel/gambar
- * dibuang, tautan & kotak berlabel dilepas). Penanda lampiran SELALU dibuang —
- * lampiran hanya sah untuk Chapter tempat ia diunggah.
+ * dibuang, tautan & kotak berlabel dilepas). Penanda lampiran & blok interaktif
+ * SELALU dibuang — keduanya hanya sah untuk Chapter tempat ia dibuat.
  */
 export function stripDisabledPastedHtml(
   html: string,
@@ -115,7 +115,7 @@ export function stripDisabledPastedHtml(
   const template = document.createElement('template');
   template.innerHTML = html;
   const root = template.content;
-  root.querySelectorAll('div[data-attachment-id]').forEach((element) => element.remove());
+  root.querySelectorAll('div[data-attachment-id], div[data-block-id]').forEach((element) => element.remove());
   if (!features.structure) {
     root.querySelectorAll('aside[data-callout]').forEach((element) => {
       element.replaceWith(...Array.from(element.childNodes));

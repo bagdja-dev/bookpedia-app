@@ -236,7 +236,7 @@ export interface Chapter {
    * Hanya di respons create/update: jenis elemen yang dibuang API saat menyimpan
    * (fitur Konten Chapter nonaktif, atau gambar dari luar storage Bagdja).
    */
-  removedDisabledElements?: Array<'image' | 'table' | 'link' | 'external_image' | 'callout' | 'attachment'>;
+  removedDisabledElements?: Array<'image' | 'table' | 'link' | 'external_image' | 'callout' | 'attachment' | 'interactive_block'>;
 }
 
 export interface CreateChapterPayload {
