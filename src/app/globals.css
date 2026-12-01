@@ -194,3 +194,64 @@
 .chapter-content li {
   margin-bottom: 0.4em;
 }
+
+/* Konten edukasi fase 1 (plan/bookpedia/educational-content-plan.md §5.1) —
+ * gambar, tabel, tautan di isi Chapter. `.reading-text` dipakai reader DAN
+ * editor Studio, jadi tampilannya sama di keduanya. */
+.reading-text img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.25em auto;
+  border-radius: 0.5rem;
+}
+.chapter-content img {
+  cursor: zoom-in;
+}
+/* Tabel lebar bisa digeser ke samping di layar kecil tanpa melebarkan halaman. */
+.reading-text table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 1.25em 0;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  line-height: 1.5;
+}
+.reading-text th,
+.reading-text td {
+  min-width: 6rem;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  padding: 0.5em 0.75em;
+  vertical-align: top;
+  text-align: left;
+}
+.reading-text th {
+  font-weight: 600;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.reading-text th p,
+.reading-text td p {
+  margin: 0;
+  text-indent: 0;
+}
+.reading-text a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: var(--reader-terracotta, var(--primary, currentColor));
+}
+
+/* Editor Studio — sel tabel & gambar terpilih, dan elemen dari fitur yang
+ * dimatikan admin (E-D3: tampil, hanya bisa dihapus). */
+.ProseMirror .selectedCell {
+  background: color-mix(in srgb, var(--primary, #2563eb) 12%, transparent);
+}
+.ProseMirror img.ProseMirror-selectednode {
+  outline: 2px solid var(--primary, #2563eb);
+  outline-offset: 2px;
+}
+.ProseMirror .chapter-locked-node {
+  opacity: 0.6;
+  outline: 2px dashed var(--muted-foreground, #888);
+  outline-offset: 2px;
+}

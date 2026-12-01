@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type MouseEvent } from 'react';
 import { toast } from 'sonner';
 
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/hooks/use-auth';
 import { buildCopyAttribution } from '@/lib/copy-attribution';
@@ -54,6 +55,14 @@ export function HighlightableChapter({ chapterId, konten, copySourceLabel, copyP
   const [highlights, setHighlights] = useState<HighlightDto[]>([]);
   const [pending, setPending] = useState<PendingSelection | null>(null);
   const [saving, setSaving] = useState(false);
+  const [zoomedImage, setZoomedImage] = useState<{ src: string; alt: string } | null>(null);
+  // Gambar Chapter (konten edukasi, plan §5.1) dimuat malas — atribut
+  // `loading` tidak disimpan di DB (di luar whitelist sanitizer), jadi
+  // ditambahkan saat render. Tidak mengubah textContent → offset highlight aman.
+  const renderedKonten = useMemo(
+    () => konten.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"'),
+    [konten],
+  );
   const isTouchDevice = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
 
   const containerStyle = {
@@ -86,14 +95,14 @@ export function HighlightableChapter({ chapterId, konten, copySourceLabel, copyP
     const container = containerRef.current;
     if (!container) return;
 
-    container.innerHTML = konten;
+    container.innerHTML = renderedKonten;
     if (highlights.length === 0) return;
 
     const sorted = [...highlights].sort((a, b) => a.startOffset - b.startOffset);
     for (const hl of sorted) {
       applyHighlightMark(container, hl.startOffset, hl.endOffset);
     }
-  }, [konten, highlights]);
+  }, [renderedKonten, highlights]);
 
   // Selection -> tampilkan popup mini "Highlight". Hanya untuk user login
   // (endpoint pembuatan highlight butuh auth).
@@ -215,13 +224,18 @@ export function HighlightableChapter({ chapterId, konten, copySourceLabel, copyP
         style={containerStyle}
         onCopy={handleCopy}
         onCut={handleCopy}
+        onClick={(event: MouseEvent<HTMLDivElement>) => {
+          if (event.target instanceof HTMLImageElement) {
+            setZoomedImage({ src: event.target.currentSrc || event.target.src, alt: event.target.alt });
+          }
+        }}
         onContextMenu={(event: MouseEvent<HTMLDivElement>) => {
           if (copyProtection.blockCopy) event.preventDefault();
         }}
         // Konten awal dari SSR — di-reset & di-overlay ulang lewat effect di
         // atas, string ini tidak berubah antar render (React tidak akan
         // menimpa manipulasi DOM manual kita selama nilainya sama).
-        dangerouslySetInnerHTML={{ __html: konten }}
+        dangerouslySetInnerHTML={{ __html: renderedKonten }}
       />
 
       {pending && (
@@ -260,6 +274,15 @@ export function HighlightableChapter({ chapterId, konten, copySourceLabel, copyP
           </div>
         </div>
       )}
+      <Dialog open={zoomedImage !== null} onOpenChange={(open) => !open && setZoomedImage(null)}>
+        <DialogContent className="max-w-[95vw] border-none bg-transparent p-0 shadow-none sm:max-w-[90vw]">
+          <DialogTitle className="sr-only">{zoomedImage?.alt || 'Gambar'}</DialogTitle>
+          {zoomedImage && (
+            // eslint-disable-next-line @next/next/no-img-element -- gambar isi Chapter dari storage Bagdja
+            <img src={zoomedImage.src} alt={zoomedImage.alt} className="max-h-[85vh] w-full rounded-lg object-contain" />
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

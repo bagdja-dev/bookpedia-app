@@ -1,21 +1,48 @@
 'use client';
 
+import { Image } from '@tiptap/extension-image';
 import { Placeholder } from '@tiptap/extension-placeholder';
+import { TableKit } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
 import { Underline } from '@tiptap/extension-underline';
-import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Columns3,
+  ImagePlus,
+  Link2,
+  Rows3,
+  Table as TableIcon,
+  TableCellsMerge,
+  Trash2,
+  TriangleAlert,
+  Unlink,
+} from 'lucide-react';
 
+import { ImageInsertDialog, TextPromptDialog, validateLinkHref } from '@/components/editor/chapter-media-dialogs';
+import { hasLockedNodes, LockedContent, stripDisabledPastedHtml } from '@/components/editor/locked-content-extension';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+
+/** Fitur Konten Chapter dari Pengaturan Platform (admin). Default semua OFF. */
+export interface ChapterContentFeatures {
+  image: boolean;
+  table: boolean;
+  link: boolean;
+}
+
+const NO_FEATURES: ChapterContentFeatures = { image: false, table: false, link: false };
 
 /**
  * Editor Chapter — pola di-port dari
  * `app/auction-market/bagdja-auction-web/components/rich-text-editor.tsx`
  * (versi shadcn/Tailwind, bukan HeroUI seperti `bagdja-website-admin`).
- * Toolbar sengaja minimal (bold/italic/underline, heading, list, undo/redo)
- * — Chapter novel itu prosa panjang, bukan editor toko yang butuh gambar/
- * tabel/link (lihat plan/bookpedia/overview.md §8.1).
+ * Toolbar dasar sengaja minimal (bold/italic/underline, heading, list,
+ * undo/redo) — Chapter novel itu prosa panjang (plan/bookpedia/overview.md §8.1).
+ * Gambar/tabel/tautan hanya muncul bila admin Platform menyalakannya
+ * (plan/bookpedia/educational-content-plan.md §3). Fitur yang dimatikan
+ * setelah terlanjur dipakai: elemennya terkunci, hanya bisa dihapus (E-D3).
  */
 const EDITOR_CONTENT_CLASS =
   // `reading-text` = tipografi bacaan Platform, supaya yang ditulis penulis sama dengan yang dibaca.
@@ -37,6 +64,8 @@ interface RichTextEditorProps {
   disabled?: boolean;
   placeholder?: string;
   className?: string;
+  /** Fitur media yang diizinkan Platform. Default semua OFF. */
+  features?: ChapterContentFeatures;
 }
 
 function ToolbarSeparator() {
@@ -72,6 +101,102 @@ function ToolbarButton({
     >
       {children}
     </button>
+  );
+}
+
+interface MediaToolbarProps {
+  editor: Editor;
+  disabled: boolean;
+  features: ChapterContentFeatures;
+  onPickImage: () => void;
+  onEditLink: () => void;
+  onEditAlt: () => void;
+}
+
+/** Tombol media (sesuai fitur Platform) + tombol kontekstual saat kursor di tabel/gambar/tautan. */
+function MediaToolbarButtons({ editor, disabled, features, onPickImage, onEditLink, onEditAlt }: MediaToolbarProps) {
+  const state = useEditorState({
+    editor,
+    selector: ({ editor: current }) => ({
+      inTable: current.isActive('table'),
+      onImage: current.isActive('image'),
+      onLink: current.isActive('link'),
+    }),
+  });
+  const anyFeature = features.image || features.table || features.link;
+  if (!anyFeature && !state.inTable && !state.onImage && !state.onLink) return null;
+
+  return (
+    <>
+      <ToolbarSeparator />
+      {features.image && (
+        <ToolbarButton title="Sisipkan gambar" disabled={disabled} onClick={onPickImage}>
+          <ImagePlus className="h-3.5 w-3.5" />
+        </ToolbarButton>
+      )}
+      {features.table && (
+        <ToolbarButton
+          title="Sisipkan tabel"
+          disabled={disabled || state.inTable}
+          onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
+        >
+          <TableIcon className="h-3.5 w-3.5" />
+        </ToolbarButton>
+      )}
+      {features.link && (
+        <ToolbarButton title={state.onLink ? 'Ubah tautan' : 'Tautkan teks'} disabled={disabled} active={state.onLink} onClick={onEditLink}>
+          <Link2 className="h-3.5 w-3.5" />
+        </ToolbarButton>
+      )}
+
+      {state.inTable && (
+        <>
+          <ToolbarSeparator />
+          {features.table && (
+            <>
+              <ToolbarButton title="Tambah baris di bawah" disabled={disabled} onClick={() => editor.chain().focus().addRowAfter().run()}>
+                <Rows3 className="h-3.5 w-3.5" />+
+              </ToolbarButton>
+              <ToolbarButton title="Hapus baris" disabled={disabled} onClick={() => editor.chain().focus().deleteRow().run()}>
+                <Rows3 className="h-3.5 w-3.5" />−
+              </ToolbarButton>
+              <ToolbarButton title="Tambah kolom di kanan" disabled={disabled} onClick={() => editor.chain().focus().addColumnAfter().run()}>
+                <Columns3 className="h-3.5 w-3.5" />+
+              </ToolbarButton>
+              <ToolbarButton title="Hapus kolom" disabled={disabled} onClick={() => editor.chain().focus().deleteColumn().run()}>
+                <Columns3 className="h-3.5 w-3.5" />−
+              </ToolbarButton>
+              <ToolbarButton title="Jadikan/lepas baris judul" disabled={disabled} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>
+                <TableCellsMerge className="h-3.5 w-3.5" />
+              </ToolbarButton>
+            </>
+          )}
+          <ToolbarButton title="Hapus tabel" disabled={disabled} onClick={() => editor.chain().focus().deleteTable().run()}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </ToolbarButton>
+        </>
+      )}
+
+      {state.onImage && (
+        <>
+          <ToolbarSeparator />
+          {features.image && (
+            <ToolbarButton title="Ubah teks alternatif" disabled={disabled} onClick={onEditAlt}>
+              Alt
+            </ToolbarButton>
+          )}
+          <ToolbarButton title="Hapus gambar" disabled={disabled} onClick={() => editor.chain().focus().deleteSelection().run()}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </ToolbarButton>
+        </>
+      )}
+
+      {state.onLink && (
+        <ToolbarButton title="Lepas tautan" disabled={disabled} onClick={() => editor.chain().focus().extendMarkRange('link').unsetLink().run()}>
+          <Unlink className="h-3.5 w-3.5" />
+        </ToolbarButton>
+      )}
+    </>
   );
 }
 
@@ -210,30 +335,61 @@ function ToolbarButtons({ editor, disabled }: { editor: Editor; disabled: boolea
   );
 }
 
-export function RichTextEditor({ value, onChange, disabled = false, placeholder, className }: RichTextEditorProps) {
+export function RichTextEditor({ value, onChange, disabled = false, placeholder, className, features = NO_FEATURES }: RichTextEditorProps) {
   const [wordCount, setWordCount] = useState(() => countWords(value));
   const [characterCount, setCharacterCount] = useState(() => value.replace(/<[^>]*>/g, '').length);
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  const [altDialogOpen, setAltDialogOpen] = useState(false);
+  const [lockedPresent, setLockedPresent] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const editor = useEditor({
-    extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
-      TextAlign.configure({ types: ['heading', 'paragraph'] }),
-      Underline,
-      Placeholder.configure({ placeholder: placeholder ?? 'Mulai menulis chapter di sini…' }),
-    ],
-    content: value || '',
-    editable: !disabled,
-    immediatelyRender: false,
-    onUpdate: ({ editor: updated }) => {
-      const text = updated.getText();
-      setWordCount(countWords(text));
-      setCharacterCount(text.length);
-      onChange(updated.getHTML());
+  const { image: imageOn, table: tableOn, link: linkOn } = features;
+  // Node dari fitur yang OFF tetap di-parse (supaya isi lama tidak hilang) tapi dikunci.
+  const lockedNodeTypes = useMemo(
+    () => [...(imageOn ? [] : ['image']), ...(tableOn ? [] : ['table'])],
+    [imageOn, tableOn],
+  );
+
+  const editor = useEditor(
+    {
+      extensions: [
+        StarterKit.configure({
+          heading: { levels: [1, 2, 3] },
+          link: {
+            openOnClick: false,
+            autolink: linkOn,
+            linkOnPaste: linkOn,
+            defaultProtocol: 'https',
+            protocols: ['https', 'http', 'mailto'],
+            HTMLAttributes: { target: '_blank', rel: 'noopener nofollow ugc' },
+          },
+        }),
+        TextAlign.configure({ types: ['heading', 'paragraph'] }),
+        Underline,
+        Placeholder.configure({ placeholder: placeholder ?? 'Mulai menulis chapter di sini…' }),
+        Image.configure({ inline: false, allowBase64: false }),
+        TableKit.configure({ table: { resizable: false } }),
+        LockedContent.configure({ lockedNodeTypes }),
+      ],
+      content: value || '',
+      editable: !disabled,
+      immediatelyRender: false,
+      onCreate: ({ editor: created }) => setLockedPresent(hasLockedNodes(created.state.doc, lockedNodeTypes)),
+      onUpdate: ({ editor: updated }) => {
+        const text = updated.getText();
+        setWordCount(countWords(text));
+        setCharacterCount(text.length);
+        setLockedPresent(hasLockedNodes(updated.state.doc, lockedNodeTypes));
+        onChange(updated.getHTML());
+      },
+      editorProps: {
+        attributes: { class: EDITOR_CONTENT_CLASS },
+        transformPastedHTML: (html) => stripDisabledPastedHtml(html, { image: imageOn, table: tableOn, link: linkOn }),
+      },
     },
-    editorProps: {
-      attributes: { class: EDITOR_CONTENT_CLASS },
-    },
-  });
+    [imageOn, tableOn, linkOn],
+  );
 
   useEffect(() => {
     if (!editor || editor.isEditable === !disabled) return;
@@ -253,13 +409,80 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder,
     const text = editor.getText();
     setWordCount(countWords(text));
     setCharacterCount(text.length);
-  }, [value, editor]);
+    setLockedPresent(hasLockedNodes(editor.state.doc, lockedNodeTypes));
+  }, [value, editor, lockedNodeTypes]);
+
+  const currentLinkHref = editor?.isActive('link') ? String(editor.getAttributes('link').href ?? '') : '';
+  const currentImageAlt = editor?.isActive('image') ? String(editor.getAttributes('image').alt ?? '') : '';
 
   return (
     <div className={cn('flex h-full flex-col overflow-hidden rounded-lg border bg-card', className)}>
       <div className="flex flex-wrap items-center gap-1 border-b bg-muted/40 px-2 py-1.5">
         {editor && <ToolbarButtons editor={editor} disabled={disabled} />}
+        {editor && (
+          <MediaToolbarButtons
+            editor={editor}
+            disabled={disabled}
+            features={features}
+            onPickImage={() => fileInputRef.current?.click()}
+            onEditLink={() => {
+              if (editor.state.selection.empty && !editor.isActive('link')) {
+                toast.info('Pilih teks yang ingin ditautkan terlebih dahulu.');
+                return;
+              }
+              setLinkDialogOpen(true);
+            }}
+            onEditAlt={() => setAltDialogOpen(true)}
+          />
+        )}
       </div>
+      {lockedPresent && (
+        <div className="flex items-start gap-2 border-b bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <p>
+            Chapter ini memuat gambar atau tabel dari fitur yang sudah dinonaktifkan admin Platform. Elemen bergaris putus-putus tetap tampil untuk pembaca, tetapi
+            hanya bisa dihapus.
+          </p>
+        </div>
+      )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className="hidden"
+        onChange={(event) => {
+          const picked = event.target.files?.[0] ?? null;
+          event.target.value = '';
+          setPendingImage(picked);
+        }}
+      />
+      <ImageInsertDialog
+        file={pendingImage}
+        onClose={() => setPendingImage(null)}
+        onInsert={({ src, alt }) => editor?.chain().focus().setImage({ src, alt }).run()}
+      />
+      <TextPromptDialog
+        open={linkDialogOpen}
+        title={currentLinkHref ? 'Ubah tautan' : 'Tautkan teks'}
+        description="Tautan dibuka di tab baru untuk pembaca."
+        label="Alamat"
+        initialValue={currentLinkHref}
+        placeholder="https://contoh.com"
+        submitLabel="Simpan"
+        validate={validateLinkHref}
+        onClose={() => setLinkDialogOpen(false)}
+        onSubmit={(href) => editor?.chain().focus().extendMarkRange('link').setLink({ href }).run()}
+      />
+      <TextPromptDialog
+        open={altDialogOpen}
+        title="Teks alternatif gambar"
+        description="Dibacakan pembaca layar dan tampil bila gambar gagal dimuat."
+        label="Teks alternatif"
+        initialValue={currentImageAlt}
+        submitLabel="Simpan"
+        onClose={() => setAltDialogOpen(false)}
+        onSubmit={(alt) => editor?.chain().focus().updateAttributes('image', { alt }).run()}
+      />
       <div className="flex-1 overflow-y-auto">
         <EditorContent editor={editor} />
       </div>

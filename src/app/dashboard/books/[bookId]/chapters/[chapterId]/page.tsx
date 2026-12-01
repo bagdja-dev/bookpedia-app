@@ -30,6 +30,25 @@ import { usePlatformContext } from '@/context/platform-context';
 
 const AUTOSAVE_DELAY_MS = 2000;
 
+const REMOVED_ELEMENT_LABEL: Record<NonNullable<Chapter['removedDisabledElements']>[number], string> = {
+  image: 'gambar baru',
+  table: 'tabel baru/berubah',
+  link: 'tautan baru',
+  external_image: 'gambar dari luar storage Bagdja',
+};
+
+/**
+ * API membuang elemen dari fitur Konten Chapter yang nonaktif (plan E-D3/E-D8).
+ * Tampilkan peringatan dan kembalikan `true` bila isi editor perlu disamakan
+ * dengan versi tersimpan.
+ */
+function reportRemovedElements(chapter: Chapter): boolean {
+  const removed = chapter.removedDisabledElements ?? [];
+  if (removed.length === 0) return false;
+  toast.warning(`Sebagian isi tidak disimpan: ${removed.map((key) => REMOVED_ELEMENT_LABEL[key]).join(', ')}. Fitur ini tidak diizinkan di Platform.`);
+  return true;
+}
+
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 function SaveIndicator({ status }: { status: SaveStatus }) {
@@ -147,6 +166,11 @@ export default function ChapterEditorPage({
           });
           setChapter(updated);
           setChapters((prev) => prev?.map((c) => (c.id === updated.id ? updated : c)) ?? prev);
+          if (reportRemovedElements(updated)) {
+            // Samakan editor dengan isi tersimpan tanpa memicu autosave ulang.
+            skipAutosaveRef.current = true;
+            setKonten(updated.konten ?? '');
+          }
           setSaveStatus('saved');
         } catch (err) {
           setSaveStatus('error');
@@ -169,6 +193,11 @@ export default function ChapterEditorPage({
       });
       setChapter(updated);
       setChapters((prev) => prev?.map((c) => (c.id === updated.id ? updated : c)) ?? prev);
+      if (reportRemovedElements(updated)) {
+            // Samakan editor dengan isi tersimpan tanpa memicu autosave ulang.
+            skipAutosaveRef.current = true;
+            setKonten(updated.konten ?? '');
+          }
       setSaveStatus('saved');
       setIsEditing(false);
       toast.success('Draft berhasil disimpan.');
@@ -327,7 +356,13 @@ export default function ChapterEditorPage({
 
   const editorArea = (
     <div className="flex flex-1 flex-col gap-3 overflow-hidden px-4 pb-4 sm:px-8 sm:pb-8">
-      <RichTextEditor value={konten} onChange={setKonten} disabled={!isEditing} className="flex-1" />
+      <RichTextEditor
+        value={konten}
+        onChange={setKonten}
+        disabled={!isEditing}
+        className="flex-1"
+        features={{ image: config.enableChapterImage, table: config.enableChapterTable, link: config.enableChapterLink }}
+      />
     </div>
   );
 

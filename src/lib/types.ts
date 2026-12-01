@@ -232,6 +232,11 @@ export interface Chapter {
   ratingCount: number;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Hanya di respons create/update: jenis elemen yang dibuang API saat menyimpan
+   * (fitur Konten Chapter nonaktif, atau gambar dari luar storage Bagdja).
+   */
+  removedDisabledElements?: Array<'image' | 'table' | 'link' | 'external_image'>;
 }
 
 export interface CreateChapterPayload {

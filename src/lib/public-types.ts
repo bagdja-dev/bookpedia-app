@@ -256,6 +256,12 @@ export interface PlatformProfileDto {
   enableShare: boolean;
   /** Perlindungan konten — blok klik kanan + salin/potong di isi Chapter. */
   blockContentCopy: boolean;
+  /** Konten Chapter — gambar diizinkan di isi Chapter (diatur admin, default false). */
+  enableChapterImage: boolean;
+  /** Konten Chapter — tabel diizinkan di isi Chapter (default false). */
+  enableChapterTable: boolean;
+  /** Konten Chapter — tautan diizinkan di isi Chapter (default false). */
+  enableChapterLink: boolean;
   /** Perlindungan konten — atribusi (potongan + tautan sumber) saat isi Chapter disalin. */
   copyAttributionEnabled: boolean;
   /** Panjang maksimal potongan yang tersalin saat atribusi aktif. */
