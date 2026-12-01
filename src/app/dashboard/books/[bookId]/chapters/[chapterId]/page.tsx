@@ -25,7 +25,8 @@ import { Button } from '@/components/ui/button';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { CHAPTER_STATUS_LABEL, CHAPTER_STATUS_VARIANT } from '@/lib/status';
-import type { Chapter } from '@/lib/types';
+import type { Chapter, ChapterAttachment } from '@/lib/types';
+import { ChapterReferencesButton } from '@/components/editor/chapter-references-dialog';
 import { usePlatformContext } from '@/context/platform-context';
 
 const AUTOSAVE_DELAY_MS = 2000;
@@ -35,7 +36,21 @@ const REMOVED_ELEMENT_LABEL: Record<NonNullable<Chapter['removedDisabledElements
   table: 'tabel baru/berubah',
   link: 'tautan baru',
   external_image: 'gambar dari luar storage Bagdja',
+  callout: 'kotak berlabel baru/berubah',
+  attachment: 'lampiran yang bukan milik Chapter ini',
 };
+
+async function uploadChapterAttachment(bookId: string, chapterId: string, file: File): Promise<ChapterAttachment> {
+  if (file.size > 20 * 1024 * 1024) throw new Error('Ukuran lampiran maksimal 20MB.');
+  const form = new FormData();
+  form.append('bookId', bookId);
+  form.append('chapterId', chapterId);
+  form.append('file', file);
+  const res = await fetch('/api/chapter-attachments', { method: 'POST', body: form });
+  const data = (await res.json().catch(() => null)) as (ChapterAttachment & { error?: string }) | null;
+  if (!res.ok || !data) throw new Error(data?.error ?? 'Gagal mengunggah lampiran.');
+  return data;
+}
 
 /**
  * API membuang elemen dari fitur Konten Chapter yang nonaktif (plan E-D3/E-D8).
@@ -303,7 +318,8 @@ export default function ChapterEditorPage({
         <SaveIndicator status={saveStatus} />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <ChapterReferencesButton bookId={bookId} chapterId={chapterId} editable={config.enableChapterStructure} />
         {isManualMode && (
           <Button
             variant={isEditing ? 'default' : 'outline'}
@@ -361,7 +377,15 @@ export default function ChapterEditorPage({
         onChange={setKonten}
         disabled={!isEditing}
         className="flex-1"
-        features={{ image: config.enableChapterImage, table: config.enableChapterTable, link: config.enableChapterLink }}
+        features={{
+          image: config.enableChapterImage,
+          table: config.enableChapterTable,
+          link: config.enableChapterLink,
+          structure: config.enableChapterStructure,
+          attachment: config.enableChapterAttachment,
+        }}
+        template={config.chapterTemplate}
+        onUploadAttachment={(file) => uploadChapterAttachment(bookId, chapterId, file)}
       />
     </div>
   );

@@ -10,6 +10,10 @@ import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Columns3,
+  LayoutTemplate,
+  Loader2,
+  Paperclip,
+  SquareDashed,
   ImagePlus,
   Link2,
   Rows3,
@@ -20,6 +24,7 @@ import {
   Unlink,
 } from 'lucide-react';
 
+import { Attachment, Callout, CALLOUT_KINDS, CALLOUT_LABEL, type CalloutKind } from '@/components/editor/chapter-blocks';
 import { ImageInsertDialog, TextPromptDialog, validateLinkHref } from '@/components/editor/chapter-media-dialogs';
 import { hasLockedNodes, LockedContent, stripDisabledPastedHtml } from '@/components/editor/locked-content-extension';
 import { cn } from '@/lib/utils';
@@ -30,9 +35,32 @@ export interface ChapterContentFeatures {
   image: boolean;
   table: boolean;
   link: boolean;
+  /** Fase 2 — template bab + kotak berlabel (callout). */
+  structure: boolean;
+  /** Fase 2 — lampiran file. */
+  attachment: boolean;
 }
 
-const NO_FEATURES: ChapterContentFeatures = { image: false, table: false, link: false };
+export interface UploadedAttachment {
+  id: string;
+  fileName: string;
+  sizeBytes: number;
+}
+
+export interface ChapterTemplateSection {
+  title: string;
+  hint: string;
+}
+
+const NO_FEATURES: ChapterContentFeatures = { image: false, table: false, link: false, structure: false, attachment: false };
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
+}
+
+function templateToHtml(sections: ChapterTemplateSection[]): string {
+  return sections.map((section) => `<h2>${escapeHtml(section.title)}</h2><p>${escapeHtml(section.hint)}</p>`).join('');
+}
 
 /**
  * Editor Chapter — pola di-port dari
@@ -66,6 +94,10 @@ interface RichTextEditorProps {
   className?: string;
   /** Fitur media yang diizinkan Platform. Default semua OFF. */
   features?: ChapterContentFeatures;
+  /** Template anatomi bab Platform (fitur struktur). */
+  template?: ChapterTemplateSection[];
+  /** Unggah lampiran ke Chapter yang sedang diedit (fitur lampiran). */
+  onUploadAttachment?: (file: File) => Promise<UploadedAttachment>;
 }
 
 function ToolbarSeparator() {
@@ -111,24 +143,81 @@ interface MediaToolbarProps {
   onPickImage: () => void;
   onEditLink: () => void;
   onEditAlt: () => void;
+  onInsertTemplate?: () => void;
+  onPickAttachment?: () => void;
+  uploadingAttachment: boolean;
 }
 
 /** Tombol media (sesuai fitur Platform) + tombol kontekstual saat kursor di tabel/gambar/tautan. */
-function MediaToolbarButtons({ editor, disabled, features, onPickImage, onEditLink, onEditAlt }: MediaToolbarProps) {
+function MediaToolbarButtons({
+  editor,
+  disabled,
+  features,
+  onPickImage,
+  onEditLink,
+  onEditAlt,
+  onInsertTemplate,
+  onPickAttachment,
+  uploadingAttachment,
+}: MediaToolbarProps) {
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
       inTable: current.isActive('table'),
       onImage: current.isActive('image'),
       onLink: current.isActive('link'),
+      inCallout: current.isActive('callout'),
+      calloutKind: (current.getAttributes('callout').kind as CalloutKind | undefined) ?? null,
+      onAttachment: current.isActive('attachment'),
     }),
   });
-  const anyFeature = features.image || features.table || features.link;
-  if (!anyFeature && !state.inTable && !state.onImage && !state.onLink) return null;
+  const anyFeature = features.image || features.table || features.link || features.structure || features.attachment;
+  if (!anyFeature && !state.inTable && !state.onImage && !state.onLink && !state.inCallout && !state.onAttachment) return null;
 
   return (
     <>
       <ToolbarSeparator />
+      {features.structure && onInsertTemplate && (
+        <ToolbarButton title="Sisipkan template anatomi bab" disabled={disabled} onClick={onInsertTemplate}>
+          <LayoutTemplate className="h-3.5 w-3.5" />
+        </ToolbarButton>
+      )}
+      {features.structure && (
+        <select
+          aria-label="Kotak berlabel"
+          title="Kotak berlabel: tandai jenis informasi"
+          disabled={disabled}
+          value={state.inCallout ? (state.calloutKind ?? '') : ''}
+          onMouseDown={(event) => event.stopPropagation()}
+          onChange={(event) => {
+            const kind = event.target.value as CalloutKind | '';
+            if (kind) editor.chain().focus().setCallout(kind).run();
+          }}
+          className="h-7 rounded-md border bg-background px-1.5 text-xs text-muted-foreground disabled:opacity-40"
+        >
+          <option value="">{state.inCallout ? 'Ganti label…' : 'Kotak berlabel…'}</option>
+          {CALLOUT_KINDS.map((kind) => (
+            <option key={kind} value={kind}>
+              {CALLOUT_LABEL[kind]}
+            </option>
+          ))}
+        </select>
+      )}
+      {state.inCallout && (
+        <ToolbarButton title="Lepas kotak berlabel (teks tetap)" disabled={disabled} onClick={() => editor.chain().focus().unsetCallout().run()}>
+          <SquareDashed className="h-3.5 w-3.5" />
+        </ToolbarButton>
+      )}
+      {features.attachment && onPickAttachment && (
+        <ToolbarButton title="Lampirkan file" disabled={disabled || uploadingAttachment} onClick={onPickAttachment}>
+          {uploadingAttachment ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Paperclip className="h-3.5 w-3.5" />}
+        </ToolbarButton>
+      )}
+      {state.onAttachment && (
+        <ToolbarButton title="Hapus lampiran" disabled={disabled} onClick={() => editor.chain().focus().deleteSelection().run()}>
+          <Trash2 className="h-3.5 w-3.5" />
+        </ToolbarButton>
+      )}
       {features.image && (
         <ToolbarButton title="Sisipkan gambar" disabled={disabled} onClick={onPickImage}>
           <ImagePlus className="h-3.5 w-3.5" />
@@ -335,20 +424,36 @@ function ToolbarButtons({ editor, disabled }: { editor: Editor; disabled: boolea
   );
 }
 
-export function RichTextEditor({ value, onChange, disabled = false, placeholder, className, features = NO_FEATURES }: RichTextEditorProps) {
+export function RichTextEditor({
+  value,
+  onChange,
+  disabled = false,
+  placeholder,
+  className,
+  features = NO_FEATURES,
+  template = [],
+  onUploadAttachment,
+}: RichTextEditorProps) {
   const [wordCount, setWordCount] = useState(() => countWords(value));
   const [characterCount, setCharacterCount] = useState(() => value.replace(/<[^>]*>/g, '').length);
   const [pendingImage, setPendingImage] = useState<File | null>(null);
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [altDialogOpen, setAltDialogOpen] = useState(false);
   const [lockedPresent, setLockedPresent] = useState(false);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
 
-  const { image: imageOn, table: tableOn, link: linkOn } = features;
+  const { image: imageOn, table: tableOn, link: linkOn, structure: structureOn, attachment: attachmentOn } = features;
   // Node dari fitur yang OFF tetap di-parse (supaya isi lama tidak hilang) tapi dikunci.
   const lockedNodeTypes = useMemo(
-    () => [...(imageOn ? [] : ['image']), ...(tableOn ? [] : ['table'])],
-    [imageOn, tableOn],
+    () => [
+      ...(imageOn ? [] : ['image']),
+      ...(tableOn ? [] : ['table']),
+      ...(structureOn ? [] : ['callout']),
+      ...(attachmentOn ? [] : ['attachment']),
+    ],
+    [imageOn, tableOn, structureOn, attachmentOn],
   );
 
   const editor = useEditor(
@@ -370,6 +475,8 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder,
         Placeholder.configure({ placeholder: placeholder ?? 'Mulai menulis chapter di sini…' }),
         Image.configure({ inline: false, allowBase64: false }),
         TableKit.configure({ table: { resizable: false } }),
+        Callout,
+        Attachment,
         LockedContent.configure({ lockedNodeTypes }),
       ],
       content: value || '',
@@ -385,11 +492,26 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder,
       },
       editorProps: {
         attributes: { class: EDITOR_CONTENT_CLASS },
-        transformPastedHTML: (html) => stripDisabledPastedHtml(html, { image: imageOn, table: tableOn, link: linkOn }),
+        transformPastedHTML: (html) =>
+          stripDisabledPastedHtml(html, { image: imageOn, table: tableOn, link: linkOn, structure: structureOn }),
       },
     },
-    [imageOn, tableOn, linkOn],
+    [imageOn, tableOn, linkOn, structureOn, attachmentOn],
   );
+
+  async function handleAttachmentPicked(file: File) {
+    if (!editor || !onUploadAttachment) return;
+    setUploadingAttachment(true);
+    try {
+      const uploaded = await onUploadAttachment(file);
+      editor.chain().focus().insertAttachment({ id: uploaded.id, fileName: uploaded.fileName, fileSize: uploaded.sizeBytes }).run();
+      toast.success('Lampiran ditambahkan.');
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Gagal mengunggah lampiran.');
+    } finally {
+      setUploadingAttachment(false);
+    }
+  }
 
   useEffect(() => {
     if (!editor || editor.isEditable === !disabled) return;
@@ -433,6 +555,11 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder,
               setLinkDialogOpen(true);
             }}
             onEditAlt={() => setAltDialogOpen(true)}
+            onInsertTemplate={
+              template.length > 0 ? () => editor.chain().focus().insertContent(templateToHtml(template)).run() : undefined
+            }
+            onPickAttachment={onUploadAttachment ? () => attachmentInputRef.current?.click() : undefined}
+            uploadingAttachment={uploadingAttachment}
           />
         )}
       </div>
@@ -440,7 +567,7 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder,
         <div className="flex items-start gap-2 border-b bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <p>
-            Chapter ini memuat gambar atau tabel dari fitur yang sudah dinonaktifkan admin Platform. Elemen bergaris putus-putus tetap tampil untuk pembaca, tetapi
+            Chapter ini memuat elemen (gambar, tabel, kotak berlabel, atau lampiran) dari fitur yang sudah dinonaktifkan admin Platform. Elemen bergaris putus-putus tetap tampil untuk pembaca, tetapi
             hanya bisa dihapus.
           </p>
         </div>
@@ -454,6 +581,17 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder,
           const picked = event.target.files?.[0] ?? null;
           event.target.value = '';
           setPendingImage(picked);
+        }}
+      />
+      <input
+        ref={attachmentInputRef}
+        type="file"
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt"
+        className="hidden"
+        onChange={(event) => {
+          const picked = event.target.files?.[0];
+          event.target.value = '';
+          if (picked) void handleAttachmentPicked(picked);
         }}
       />
       <ImageInsertDialog

@@ -255,3 +255,89 @@
   outline: 2px dashed var(--muted-foreground, #888);
   outline-offset: 2px;
 }
+
+/* Konten edukasi fase 2 (plan/bookpedia/educational-content-plan.md §5.3, §6.3).
+ * Label callout & nama lampiran sengaja lewat ::before (bukan teks DOM) supaya
+ * tidak masuk textContent — offset highlight pembaca tetap stabil. */
+.reading-text aside[data-callout] {
+  --callout-color: #2563eb;
+  margin: 1.25em 0;
+  border-left: 4px solid var(--callout-color);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--callout-color) 8%, transparent);
+  padding: 0.75em 1em;
+}
+.reading-text aside[data-callout]::before {
+  display: block;
+  margin-bottom: 0.35em;
+  font-size: 0.75em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--callout-color);
+}
+.reading-text aside[data-callout] > :last-child {
+  margin-bottom: 0;
+}
+.reading-text aside[data-callout='fact'] { --callout-color: #2563eb; }
+.reading-text aside[data-callout='fact']::before { content: 'Fakta'; }
+.reading-text aside[data-callout='data'] { --callout-color: #0891b2; }
+.reading-text aside[data-callout='data']::before { content: 'Data / Riset'; }
+.reading-text aside[data-callout='experience'] { --callout-color: #16a34a; }
+.reading-text aside[data-callout='experience']::before { content: 'Pengalaman lapangan'; }
+.reading-text aside[data-callout='assumption'] { --callout-color: #ca8a04; }
+.reading-text aside[data-callout='assumption']::before { content: 'Asumsi'; }
+.reading-text aside[data-callout='opinion'] { --callout-color: #9333ea; }
+.reading-text aside[data-callout='opinion']::before { content: 'Opini penulis'; }
+.reading-text aside[data-callout='simulation'] { --callout-color: #64748b; }
+.reading-text aside[data-callout='simulation']::before { content: 'Simulasi'; }
+.reading-text aside[data-callout='warning'] { --callout-color: #dc2626; }
+.reading-text aside[data-callout='warning']::before { content: 'Peringatan'; }
+
+.reading-text div[data-attachment-id] {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  margin: 1.25em 0;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 0.75rem;
+  padding: 0.75em 1em;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 0.9em;
+  line-height: 1.4;
+}
+.reading-text div[data-attachment-id]::before {
+  content: '📎  ' attr(data-file-name);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.chapter-content div[data-attachment-id] {
+  cursor: pointer;
+}
+.chapter-content div[data-attachment-id]::after {
+  content: 'Unduh';
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: var(--reader-button-bg, var(--reader-terracotta, #2563eb));
+  color: var(--reader-button-text, var(--reader-terracotta-foreground, #fff));
+  padding: 0.3em 0.9em;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.chapter-content div[data-attachment-id][data-loading='true']::after {
+  content: 'Menyiapkan…';
+  opacity: 0.7;
+}
+.ProseMirror div[data-attachment-id].ProseMirror-selectednode {
+  outline: 2px solid var(--primary, #2563eb);
+  outline-offset: 2px;
+}
+
+/* Navigasi bagian: beri ruang saat lompat ke heading (header reader lengket). */
+.chapter-content h2[id] {
+  scroll-margin-top: 5rem;
+}

@@ -102,13 +102,25 @@ export function hasLockedNodes(doc: ProseMirrorNode, lockedNodeTypes: string[]):
   return collectLockedRanges(doc, new Set(lockedNodeTypes)).length > 0;
 }
 
-/** Buang elemen dari fitur yang nonaktif dari HTML tempelan (tabel/gambar dibuang, tautan dilepas). */
-export function stripDisabledPastedHtml(html: string, features: { image: boolean; table: boolean; link: boolean }): string {
-  if (features.image && features.table && features.link) return html;
+/**
+ * Buang elemen dari fitur yang nonaktif dari HTML tempelan (tabel/gambar
+ * dibuang, tautan & kotak berlabel dilepas). Penanda lampiran SELALU dibuang —
+ * lampiran hanya sah untuk Chapter tempat ia diunggah.
+ */
+export function stripDisabledPastedHtml(
+  html: string,
+  features: { image: boolean; table: boolean; link: boolean; structure: boolean },
+): string {
   if (typeof window === 'undefined') return html;
   const template = document.createElement('template');
   template.innerHTML = html;
   const root = template.content;
+  root.querySelectorAll('div[data-attachment-id]').forEach((element) => element.remove());
+  if (!features.structure) {
+    root.querySelectorAll('aside[data-callout]').forEach((element) => {
+      element.replaceWith(...Array.from(element.childNodes));
+    });
+  }
   if (!features.image) root.querySelectorAll('img').forEach((element) => element.remove());
   if (!features.table) root.querySelectorAll('table').forEach((element) => element.remove());
   if (!features.link) {

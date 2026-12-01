@@ -236,7 +236,7 @@ export interface Chapter {
    * Hanya di respons create/update: jenis elemen yang dibuang API saat menyimpan
    * (fitur Konten Chapter nonaktif, atau gambar dari luar storage Bagdja).
    */
-  removedDisabledElements?: Array<'image' | 'table' | 'link' | 'external_image'>;
+  removedDisabledElements?: Array<'image' | 'table' | 'link' | 'external_image' | 'callout' | 'attachment'>;
 }
 
 export interface CreateChapterPayload {
@@ -417,4 +417,18 @@ export interface StudioSales {
     activeReaders: number;
   };
   orders: ContentOrderReportPage;
+}
+
+/** Lampiran file Chapter (konten edukasi fase 2) — file privat di storage. */
+export interface ChapterAttachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface ChapterAttachmentDownloadUrl {
+  url: string;
+  expiresIn: number;
 }

@@ -262,6 +262,12 @@ export interface PlatformProfileDto {
   enableChapterTable: boolean;
   /** Konten Chapter — tautan diizinkan di isi Chapter (default false). */
   enableChapterLink: boolean;
+  /** Konten Chapter fase 2 — template bab, navigasi bagian, callout berlabel, referensi. */
+  enableChapterStructure: boolean;
+  /** Konten Chapter fase 2 — lampiran file unduhan (privat). */
+  enableChapterAttachment: boolean;
+  /** Template anatomi bab efektif Platform. */
+  chapterTemplate: ChapterTemplateSection[];
   /** Perlindungan konten — atribusi (potongan + tautan sumber) saat isi Chapter disalin. */
   copyAttributionEnabled: boolean;
   /** Panjang maksimal potongan yang tersalin saat atribusi aktif. */
@@ -553,6 +559,8 @@ export interface ChapterReadDto {
   likeCount: number;
   /** Total komentar Chapter ini, termasuk balasan. */
   commentCount: number;
+  /** Konten edukasi fase 2 — referensi Chapter (kosong bila tidak ada; opsional untuk API lama). */
+  references?: ChapterReference[];
 }
 
 /** Monetisasi pembaca — sinkron dengan bookpedia-api `monetization/dto/purchase.dto.ts`. */
@@ -602,4 +610,23 @@ export interface MyPurchasesDto {
     createdAt: string;
     paidAt: string | null;
   }>;
+}
+
+/** Satu bagian template anatomi bab (Pengaturan Platform → Konten Chapter). */
+export interface ChapterTemplateSection {
+  title: string;
+  hint: string;
+}
+
+/** Referensi/sumber Chapter (konten edukasi fase 2). */
+export interface ChapterReference {
+  id: string;
+  orderIndex: number;
+  title: string;
+  author: string | null;
+  publisher: string | null;
+  year: number | null;
+  url: string | null;
+  doi: string | null;
+  pages: string | null;
 }

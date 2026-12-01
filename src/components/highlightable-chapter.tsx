@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent,
 import { toast } from 'sonner';
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, ApiError } from '@/lib/api-client';
+import { withSectionAnchors } from '@/lib/chapter-sections';
 import { useAuth } from '@/hooks/use-auth';
 import { buildCopyAttribution } from '@/lib/copy-attribution';
 import type { HighlightDto } from '@/lib/reader-types';
@@ -22,6 +23,11 @@ interface HighlightableChapterProps {
   };
   className?: string;
   style?: CSSProperties;
+  /**
+   * Path API lampiran Chapter ini (tanpa `/{id}/download-url`), mis.
+   * `/public/platforms/{slug}/books/{bookSlug}/chapters/{n}/attachments`.
+   */
+  attachmentBasePath?: string;
 }
 
 interface PendingSelection {
@@ -49,7 +55,15 @@ interface PendingSelection {
  * component) utuh sampai ke client sebelum hydration — highlight overlay
  * baru menyusul lewat `useEffect` setelah mount.
  */
-export function HighlightableChapter({ chapterId, konten, copySourceLabel, copyProtection, className, style }: HighlightableChapterProps) {
+export function HighlightableChapter({
+  chapterId,
+  konten,
+  copySourceLabel,
+  copyProtection,
+  className,
+  style,
+  attachmentBasePath,
+}: HighlightableChapterProps) {
   const { isLoggedIn } = useAuth();
   const containerRef = useRef<HTMLDivElement>(null);
   const [highlights, setHighlights] = useState<HighlightDto[]>([]);
@@ -60,9 +74,24 @@ export function HighlightableChapter({ chapterId, konten, copySourceLabel, copyP
   // `loading` tidak disimpan di DB (di luar whitelist sanitizer), jadi
   // ditambahkan saat render. Tidak mengubah textContent → offset highlight aman.
   const renderedKonten = useMemo(
-    () => konten.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"'),
+    () => withSectionAnchors(konten.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"')),
     [konten],
   );
+
+  /** Lampiran privat: minta URL unduhan sementara (akses dicek API seperti baca Chapter). */
+  async function downloadAttachment(element: HTMLElement) {
+    const attachmentId = element.dataset.attachmentId;
+    if (!attachmentId || !attachmentBasePath || element.dataset.loading === 'true') return;
+    element.dataset.loading = 'true';
+    try {
+      const { url } = await apiClient<{ url: string }>(`${attachmentBasePath}/${attachmentId}/download-url`);
+      window.open(url, '_blank', 'noopener');
+    } catch (cause) {
+      toast.error(cause instanceof ApiError ? cause.message : 'Lampiran belum bisa diunduh.');
+    } finally {
+      delete element.dataset.loading;
+    }
+  }
   const isTouchDevice = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
 
   const containerStyle = {
@@ -225,6 +254,11 @@ export function HighlightableChapter({ chapterId, konten, copySourceLabel, copyP
         onCopy={handleCopy}
         onCut={handleCopy}
         onClick={(event: MouseEvent<HTMLDivElement>) => {
+          const attachment = event.target instanceof Element ? event.target.closest<HTMLElement>('div[data-attachment-id]') : null;
+          if (attachment) {
+            void downloadAttachment(attachment);
+            return;
+          }
           if (event.target instanceof HTMLImageElement) {
             setZoomedImage({ src: event.target.currentSrc || event.target.src, alt: event.target.alt });
           }
