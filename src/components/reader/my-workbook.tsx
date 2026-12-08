@@ -3,113 +3,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowUpRight, Check, ClipboardList, FileText, Link2 } from 'lucide-react';
+import { ArrowUpRight, ClipboardList, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useAuth } from '@/hooks/use-auth';
 import { apiClient, ApiError } from '@/lib/api-client';
-import {
-  BLOCK_TYPE_LABEL,
-  formatFileSize,
-  RESPONSE_STATUS_LABEL,
-  type ChecklistConfig,
-  type WorkbookItem,
-  type WorksheetConfig,
-} from '@/lib/interactive-blocks';
-
-function WorkbookValue({ item, onOpenFile }: { item: WorkbookItem; onOpenFile: (fileId: string) => void }) {
-  const value = item.value;
-  const files = item.files;
-  const links = value.links ?? [];
-  const evidence = (files.length > 0 || links.length > 0) && (
-    <ul className="space-y-1 text-sm">
-      {files.map((file) => (
-        <li key={file.id}>
-          <button type="button" onClick={() => onOpenFile(file.id)} className="inline-flex items-center gap-1.5 hover:underline">
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" /> {file.fileName}
-            <span className="text-xs text-[var(--reader-muted)]">({formatFileSize(file.sizeBytes)})</span>
-          </button>
-        </li>
-      ))}
-      {links.map((link) => (
-        <li key={link}>
-          <a href={link} target="_blank" rel="noopener nofollow ugc" className="inline-flex items-center gap-1.5 break-all hover:underline">
-            <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {link}
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
-
-  switch (item.blockType) {
-    case 'checklist': {
-      const config = item.blockConfig as ChecklistConfig;
-      const checked = new Set(value.checked ?? []);
-      return (
-        <ul className="space-y-1 text-sm">
-          {config.items.map((label, index) => (
-            <li key={index} className="flex items-start gap-2">
-              <span
-                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border border-[var(--reader-border)] ${checked.has(index) ? 'bg-[var(--reader-terracotta)] text-white' : ''}`}
-              >
-                {checked.has(index) && <Check className="h-3 w-3" />}
-              </span>
-              {label}
-            </li>
-          ))}
-        </ul>
-      );
-    }
-    case 'text':
-      return <p className="whitespace-pre-line text-sm">{value.text || <span className="text-[var(--reader-muted)]">Belum diisi.</span>}</p>;
-    case 'worksheet': {
-      const config = item.blockConfig as WorksheetConfig;
-      const rows = (value.rows ?? []).filter((row) => Object.values(row).some((cell) => cell?.trim()));
-      if (rows.length === 0) return <p className="text-sm text-[var(--reader-muted)]">Belum diisi.</p>;
-      return (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[24rem] border-collapse text-sm">
-            <thead>
-              <tr>
-                {config.columns.map((column) => (
-                  <th key={column.key} className="border border-[var(--reader-border)] px-2 py-1.5 text-left font-semibold">
-                    {column.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, index) => (
-                <tr key={index}>
-                  {config.columns.map((column) => (
-                    <td key={column.key} className="border border-[var(--reader-border)] px-2 py-1.5">
-                      {row[column.key]}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
-    }
-    case 'evidence':
-      return evidence || <p className="text-sm text-[var(--reader-muted)]">Belum ada bukti.</p>;
-    case 'assignment':
-      return (
-        <div className="space-y-2">
-          {value.text && <p className="whitespace-pre-line text-sm">{value.text}</p>}
-          {evidence}
-          {item.feedback && (
-            <div className="rounded-lg border border-[var(--reader-border)] px-3 py-2 text-sm">
-              <p className="text-xs font-semibold">Masukan penulis</p>
-              <p className="whitespace-pre-line">{item.feedback}</p>
-            </div>
-          )}
-        </div>
-      );
-  }
-}
+import { BlockValueSummary } from '@/components/reader/block-value-summary';
+import { BLOCK_TYPE_LABEL, RESPONSE_STATUS_LABEL, type WorkbookItem } from '@/lib/interactive-blocks';
 
 /** Workbook pembaca — semua isian blok interaktif di Platform ini (konten edukasi fase 3). */
 export function MyWorkbook({ platformSlug }: { platformSlug: string }) {
@@ -174,6 +74,16 @@ export function MyWorkbook({ platformSlug }: { platformSlug: string }) {
           </h1>
           <p className="mt-1 text-sm text-[var(--reader-muted)]">Semua isian, worksheet, dan tugas Anda. Hanya Anda yang bisa melihatnya.</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+        {(items?.length ?? 0) > 0 && (
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--reader-border)] bg-[var(--reader-surface)] px-3 py-1.5 text-sm hover:border-[var(--reader-terracotta)]"
+          >
+            <Printer className="h-4 w-4" aria-hidden="true" /> Cetak / Simpan PDF
+          </button>
+        )}
         {books.length > 1 && (
           <select
             aria-label="Filter Book"
@@ -189,6 +99,7 @@ export function MyWorkbook({ platformSlug }: { platformSlug: string }) {
             ))}
           </select>
         )}
+        </div>
       </div>
 
       {items === null ? (
@@ -204,14 +115,14 @@ export function MyWorkbook({ platformSlug }: { platformSlug: string }) {
           <section key={book.id} className="space-y-4">
             <h2 className="text-lg font-semibold">{book.judul}</h2>
             {[...chapters.values()].map(({ chapter, items: chapterItems }) => (
-              <div key={chapter.id} className="space-y-3 rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)] p-4">
+              <div key={chapter.id} className="space-y-3 rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)] p-4 print:break-inside-avoid">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">
                     {chapter.orderIndex}. {chapter.judul}
                   </h3>
                   <Link
                     href={`/book/${encodeURIComponent(book.slug)}/chapter/${chapter.orderIndex}`}
-                    className="inline-flex items-center gap-1 text-xs text-[var(--reader-muted)] hover:text-[var(--reader-terracotta)]"
+                    className="inline-flex items-center gap-1 text-xs text-[var(--reader-muted)] hover:text-[var(--reader-terracotta)] print:hidden"
                   >
                     Buka Chapter <ArrowUpRight className="h-3.5 w-3.5" />
                   </Link>
@@ -230,7 +141,18 @@ export function MyWorkbook({ platformSlug }: { platformSlug: string }) {
                       )}
                     </div>
                     {item.isOrphaned && <p className="text-xs text-[var(--reader-muted)]">Blok ini sudah dihapus penulis dari Chapter; isian Anda tetap disimpan.</p>}
-                    <WorkbookValue item={item} onOpenFile={(fileId) => void openFile(fileId)} />
+                    {item.artifactKey && (
+                      <p className="text-xs text-[var(--reader-muted)]">Dipakai lagi di buku berikutnya (artefak {item.artifactKey}).</p>
+                    )}
+                    <BlockValueSummary
+                      type={item.blockType}
+                      config={item.blockConfig}
+                      value={item.value}
+                      files={item.files}
+                      feedback={item.feedback}
+                      quizResult={item.quizResult}
+                      onOpenFile={(fileId) => void openFile(fileId)}
+                    />
                   </div>
                 ))}
               </div>

@@ -269,6 +269,8 @@ export interface PlatformProfileDto {
   enableChapterAttachment: boolean;
   /** Konten Chapter fase 3 — blok interaktif, Workbook, Tugas Pembaca. */
   enableInteractiveBlock: boolean;
+  /** Konten Chapter fase 4 — video unggahan (privat) & embed YouTube. */
+  enableChapterVideo: boolean;
   /** Template anatomi bab efektif Platform. */
   chapterTemplate: ChapterTemplateSection[];
   /** Perlindungan konten — atribusi (potongan + tautan sumber) saat isi Chapter disalin. */
@@ -566,6 +568,8 @@ export interface ChapterReadDto {
   references?: ChapterReference[];
   /** Konten edukasi fase 3 — blok interaktif aktif (render di `div[data-block-id]`). */
   blocks?: PublicInteractiveBlock[];
+  /** Konten edukasi fase 4 — URL putar sementara per `data-video-id`. */
+  videos?: Record<string, { url: string; posterUrl: string | null; expiresIn: number }>;
 }
 
 /** Monetisasi pembaca — sinkron dengan bookpedia-api `monetization/dto/purchase.dto.ts`. */

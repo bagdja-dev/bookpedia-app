@@ -27,7 +27,8 @@ import { cn } from '@/lib/utils';
 import { CHAPTER_STATUS_LABEL, CHAPTER_STATUS_VARIANT } from '@/lib/status';
 import type { Chapter, ChapterAttachment } from '@/lib/types';
 import type { ChapterBlockApi } from '@/components/rich-text-editor';
-import type { StudioInteractiveBlock } from '@/lib/interactive-blocks';
+import type { LibraryArtifactKey, StudioInteractiveBlock } from '@/lib/interactive-blocks';
+import { uploadChapterVideo } from '@/lib/chapter-video-upload';
 import { ChapterReferencesButton } from '@/components/editor/chapter-references-dialog';
 import { usePlatformContext } from '@/context/platform-context';
 
@@ -41,6 +42,7 @@ const REMOVED_ELEMENT_LABEL: Record<NonNullable<Chapter['removedDisabledElements
   callout: 'kotak berlabel baru/berubah',
   attachment: 'lampiran yang bukan milik Chapter ini',
   interactive_block: 'blok interaktif baru/yang bukan milik Chapter ini',
+  video: 'video baru/yang bukan milik Chapter ini',
 };
 
 async function uploadChapterAttachment(bookId: string, chapterId: string, file: File): Promise<ChapterAttachment> {
@@ -114,7 +116,11 @@ export default function ChapterEditorPage({
       list: () => apiClient<StudioInteractiveBlock[]>(base),
       create: (draft) => apiClient<StudioInteractiveBlock>(base, { method: 'POST', body: JSON.stringify(draft) }),
       update: (id, draft) =>
-        apiClient<StudioInteractiveBlock>(`${base}/${id}`, { method: 'PATCH', body: JSON.stringify({ title: draft.title, config: draft.config }) }),
+        apiClient<StudioInteractiveBlock>(`${base}/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ title: draft.title, config: draft.config, ...(draft.artifactKey !== undefined ? { artifactKey: draft.artifactKey } : {}) }),
+        }),
+      artifactKeys: () => apiClient<LibraryArtifactKey[]>('/libraries/me/artifact-keys'),
     };
   }, [bookId, chapterId]);
 
@@ -398,7 +404,9 @@ export default function ChapterEditorPage({
           structure: config.enableChapterStructure,
           attachment: config.enableChapterAttachment,
           interactive: config.enableInteractiveBlock,
+          video: config.enableChapterVideo,
         }}
+        onUploadVideo={(file, onProgress) => uploadChapterVideo(bookId, chapterId, file, onProgress)}
         blockApi={blockApi}
         template={config.chapterTemplate}
         onUploadAttachment={(file) => uploadChapterAttachment(bookId, chapterId, file)}

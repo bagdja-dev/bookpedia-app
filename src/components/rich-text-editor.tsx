@@ -10,8 +10,10 @@ import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Columns3,
+  Clapperboard,
   LayoutTemplate,
   Puzzle,
+  Youtube,
   Settings2,
   Loader2,
   Paperclip,
@@ -26,9 +28,25 @@ import {
   Unlink,
 } from 'lucide-react';
 
-import { Attachment, Callout, CALLOUT_KINDS, CALLOUT_LABEL, InteractiveBlockNode, type CalloutKind } from '@/components/editor/chapter-blocks';
+import {
+  Attachment,
+  Callout,
+  CALLOUT_KINDS,
+  CALLOUT_LABEL,
+  ChapterVideoNode,
+  InteractiveBlockNode,
+  parseYoutubeId,
+  YoutubeEmbedNode,
+  type CalloutKind,
+} from '@/components/editor/chapter-blocks';
 import { InteractiveBlockDialog, type BlockDraft } from '@/components/editor/interactive-block-dialog';
-import { BLOCK_TYPE_LABEL, INTERACTIVE_BLOCK_TYPES, type InteractiveBlockType, type StudioInteractiveBlock } from '@/lib/interactive-blocks';
+import {
+  BLOCK_TYPE_LABEL,
+  INTERACTIVE_BLOCK_TYPES,
+  type InteractiveBlockType,
+  type LibraryArtifactKey,
+  type StudioInteractiveBlock,
+} from '@/lib/interactive-blocks';
 import { ImageInsertDialog, TextPromptDialog, validateLinkHref } from '@/components/editor/chapter-media-dialogs';
 import { hasLockedNodes, LockedContent, stripDisabledPastedHtml } from '@/components/editor/locked-content-extension';
 import { cn } from '@/lib/utils';
@@ -45,6 +63,14 @@ export interface ChapterContentFeatures {
   attachment: boolean;
   /** Fase 3 — blok interaktif. */
   interactive: boolean;
+  /** Fase 4 — video unggahan & embed YouTube. */
+  video: boolean;
+}
+
+export interface UploadedVideo {
+  id: string;
+  fileName: string;
+  posterUrl: string | null;
 }
 
 /** API blok interaktif Chapter yang sedang diedit (Studio). */
@@ -52,6 +78,8 @@ export interface ChapterBlockApi {
   list: () => Promise<StudioInteractiveBlock[]>;
   create: (draft: BlockDraft) => Promise<StudioInteractiveBlock>;
   update: (id: string, draft: BlockDraft) => Promise<StudioInteractiveBlock>;
+  /** Fase 4 — artefak keluaran di Studio (untuk blok artefak masukan). */
+  artifactKeys: () => Promise<LibraryArtifactKey[]>;
 }
 
 export interface UploadedAttachment {
@@ -65,7 +93,15 @@ export interface ChapterTemplateSection {
   hint: string;
 }
 
-const NO_FEATURES: ChapterContentFeatures = { image: false, table: false, link: false, structure: false, attachment: false, interactive: false };
+const NO_FEATURES: ChapterContentFeatures = {
+  image: false,
+  table: false,
+  link: false,
+  structure: false,
+  attachment: false,
+  interactive: false,
+  video: false,
+};
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
@@ -113,6 +149,8 @@ interface RichTextEditorProps {
   onUploadAttachment?: (file: File) => Promise<UploadedAttachment>;
   /** Blok interaktif Chapter yang sedang diedit (fitur blok interaktif). */
   blockApi?: ChapterBlockApi;
+  /** Unggah video ke Chapter yang sedang diedit (fitur video). `onProgress` 0–100. */
+  onUploadVideo?: (file: File, onProgress: (percent: number) => void) => Promise<UploadedVideo>;
 }
 
 function ToolbarSeparator() {
@@ -163,6 +201,9 @@ interface MediaToolbarProps {
   uploadingAttachment: boolean;
   onAddBlock?: (type: InteractiveBlockType) => void;
   onConfigureBlock?: () => void;
+  onPickVideo?: () => void;
+  videoProgress: number | null;
+  onAddYoutube?: () => void;
 }
 
 /** Tombol media (sesuai fitur Platform) + tombol kontekstual saat kursor di tabel/gambar/tautan. */
@@ -178,6 +219,9 @@ function MediaToolbarButtons({
   uploadingAttachment,
   onAddBlock,
   onConfigureBlock,
+  onPickVideo,
+  videoProgress,
+  onAddYoutube,
 }: MediaToolbarProps) {
   const state = useEditorState({
     editor,
@@ -189,10 +233,21 @@ function MediaToolbarButtons({
       calloutKind: (current.getAttributes('callout').kind as CalloutKind | undefined) ?? null,
       onAttachment: current.isActive('attachment'),
       onBlock: current.isActive('interactiveBlock'),
+      onVideo: current.isActive('chapterVideo') || current.isActive('youtubeEmbed'),
     }),
   });
-  const anyFeature = features.image || features.table || features.link || features.structure || features.attachment || features.interactive;
-  if (!anyFeature && !state.inTable && !state.onImage && !state.onLink && !state.inCallout && !state.onAttachment && !state.onBlock) {
+  const anyFeature =
+    features.image || features.table || features.link || features.structure || features.attachment || features.interactive || features.video;
+  if (
+    !anyFeature &&
+    !state.inTable &&
+    !state.onImage &&
+    !state.onLink &&
+    !state.inCallout &&
+    !state.onAttachment &&
+    !state.onBlock &&
+    !state.onVideo
+  ) {
     return null;
   }
 
@@ -269,6 +324,21 @@ function MediaToolbarButtons({
             <Trash2 className="h-3.5 w-3.5" />
           </ToolbarButton>
         </>
+      )}
+      {features.video && onPickVideo && (
+        <ToolbarButton title="Unggah video (MP4/WebM, disimpan privat)" disabled={disabled || videoProgress !== null} onClick={onPickVideo}>
+          {videoProgress !== null ? <span className="tabular-nums">{videoProgress}%</span> : <Clapperboard className="h-3.5 w-3.5" />}
+        </ToolbarButton>
+      )}
+      {features.video && onAddYoutube && (
+        <ToolbarButton title="Sematkan video YouTube" disabled={disabled} onClick={onAddYoutube}>
+          <Youtube className="h-3.5 w-3.5" />
+        </ToolbarButton>
+      )}
+      {state.onVideo && (
+        <ToolbarButton title="Hapus video" disabled={disabled} onClick={() => editor.chain().focus().deleteSelection().run()}>
+          <Trash2 className="h-3.5 w-3.5" />
+        </ToolbarButton>
       )}
       {state.onAttachment && (
         <ToolbarButton title="Hapus lampiran" disabled={disabled} onClick={() => editor.chain().focus().deleteSelection().run()}>
@@ -491,6 +561,7 @@ export function RichTextEditor({
   template = [],
   onUploadAttachment,
   blockApi,
+  onUploadVideo,
 }: RichTextEditorProps) {
   const [wordCount, setWordCount] = useState(() => countWords(value));
   const [characterCount, setCharacterCount] = useState(() => value.replace(/<[^>]*>/g, '').length);
@@ -501,6 +572,9 @@ export function RichTextEditor({
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [blocks, setBlocks] = useState<Map<string, StudioInteractiveBlock>>(new Map());
   const [blockDraft, setBlockDraft] = useState<(BlockDraft & { id?: string }) | null>(null);
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
+  const [youtubeDialogOpen, setYoutubeDialogOpen] = useState(false);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
 
@@ -511,6 +585,7 @@ export function RichTextEditor({
     structure: structureOn,
     attachment: attachmentOn,
     interactive: interactiveOn,
+    video: videoOn,
   } = features;
   // Node dari fitur yang OFF tetap di-parse (supaya isi lama tidak hilang) tapi dikunci.
   const lockedNodeTypes = useMemo(
@@ -520,8 +595,9 @@ export function RichTextEditor({
       ...(structureOn ? [] : ['callout']),
       ...(attachmentOn ? [] : ['attachment']),
       ...(interactiveOn ? [] : ['interactiveBlock']),
+      ...(videoOn ? [] : ['chapterVideo', 'youtubeEmbed']),
     ],
-    [imageOn, tableOn, structureOn, attachmentOn, interactiveOn],
+    [imageOn, tableOn, structureOn, attachmentOn, interactiveOn, videoOn],
   );
 
   useEffect(() => {
@@ -560,6 +636,8 @@ export function RichTextEditor({
         Callout,
         Attachment,
         InteractiveBlockNode,
+        ChapterVideoNode,
+        YoutubeEmbedNode,
         LockedContent.configure({ lockedNodeTypes }),
       ],
       content: value || '',
@@ -579,8 +657,22 @@ export function RichTextEditor({
           stripDisabledPastedHtml(html, { image: imageOn, table: tableOn, link: linkOn, structure: structureOn }),
       },
     },
-    [imageOn, tableOn, linkOn, structureOn, attachmentOn, interactiveOn],
+    [imageOn, tableOn, linkOn, structureOn, attachmentOn, interactiveOn, videoOn],
   );
+
+  async function handleVideoPicked(file: File) {
+    if (!editor || !onUploadVideo) return;
+    setVideoProgress(0);
+    try {
+      const uploaded = await onUploadVideo(file, setVideoProgress);
+      editor.chain().focus().insertChapterVideo({ id: uploaded.id, fileName: uploaded.fileName, poster: uploaded.posterUrl }).run();
+      toast.success('Video ditambahkan.');
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Gagal mengunggah video.');
+    } finally {
+      setVideoProgress(null);
+    }
+  }
 
   async function handleSaveBlock(draft: BlockDraft & { id?: string }) {
     if (!editor || !blockApi) return;
@@ -604,7 +696,7 @@ export function RichTextEditor({
       toast.error('Data blok belum termuat. Coba lagi sebentar.');
       return;
     }
-    setBlockDraft({ id: block.id, type: block.type, title: block.title, config: block.config });
+    setBlockDraft({ id: block.id, type: block.type, title: block.title, config: block.config, artifactKey: block.artifactKey });
   }
 
   async function handleAttachmentPicked(file: File) {
@@ -670,6 +762,9 @@ export function RichTextEditor({
             uploadingAttachment={uploadingAttachment}
             onAddBlock={blockApi ? (type) => setBlockDraft({ type, title: '', config: {} as BlockDraft['config'] }) : undefined}
             onConfigureBlock={blockApi ? configureSelectedBlock : undefined}
+            onPickVideo={onUploadVideo ? () => videoInputRef.current?.click() : undefined}
+            videoProgress={videoProgress}
+            onAddYoutube={() => setYoutubeDialogOpen(true)}
           />
         )}
       </div>
@@ -677,7 +772,7 @@ export function RichTextEditor({
         <div className="flex items-start gap-2 border-b bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <p>
-            Chapter ini memuat elemen (gambar, tabel, kotak berlabel, lampiran, atau blok interaktif) dari fitur yang sudah dinonaktifkan admin Platform. Elemen bergaris putus-putus tetap tampil untuk pembaca, tetapi
+            Chapter ini memuat elemen (gambar, tabel, kotak berlabel, lampiran, blok interaktif, atau video) dari fitur yang sudah dinonaktifkan admin Platform. Elemen bergaris putus-putus tetap tampil untuk pembaca, tetapi
             hanya bisa dihapus.
           </p>
         </div>
@@ -704,7 +799,38 @@ export function RichTextEditor({
           if (picked) void handleAttachmentPicked(picked);
         }}
       />
-      <InteractiveBlockDialog draft={blockDraft} onClose={() => setBlockDraft(null)} onSave={handleSaveBlock} />
+      <InteractiveBlockDialog
+        draft={blockDraft}
+        onClose={() => setBlockDraft(null)}
+        onSave={handleSaveBlock}
+        loadArtifactKeys={blockApi?.artifactKeys}
+      />
+      <input
+        ref={videoInputRef}
+        type="file"
+        accept="video/mp4,video/webm"
+        className="hidden"
+        onChange={(event) => {
+          const picked = event.target.files?.[0];
+          event.target.value = '';
+          if (picked) void handleVideoPicked(picked);
+        }}
+      />
+      <TextPromptDialog
+        open={youtubeDialogOpen}
+        title="Sematkan video YouTube"
+        description="Tempel tautan video YouTube. Diputar lewat youtube-nocookie.com."
+        label="Tautan YouTube"
+        initialValue=""
+        placeholder="https://www.youtube.com/watch?v=…"
+        submitLabel="Sematkan"
+        validate={(value) => (parseYoutubeId(value) ? null : 'Tautan YouTube tidak dikenali.')}
+        onClose={() => setYoutubeDialogOpen(false)}
+        onSubmit={(value) => {
+          const id = parseYoutubeId(value);
+          if (id) editor?.chain().focus().insertYoutube(id).run();
+        }}
+      />
       <ImageInsertDialog
         file={pendingImage}
         onClose={() => setPendingImage(null)}

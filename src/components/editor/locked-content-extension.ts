@@ -115,7 +115,7 @@ export function stripDisabledPastedHtml(
   const template = document.createElement('template');
   template.innerHTML = html;
   const root = template.content;
-  root.querySelectorAll('div[data-attachment-id], div[data-block-id]').forEach((element) => element.remove());
+  root.querySelectorAll('div[data-attachment-id], div[data-block-id], div[data-video-id]').forEach((element) => element.remove());
   if (!features.structure) {
     root.querySelectorAll('aside[data-callout]').forEach((element) => {
       element.replaceWith(...Array.from(element.childNodes));

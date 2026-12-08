@@ -32,6 +32,12 @@ declare module '@tiptap/core' {
     interactiveBlock: {
       insertInteractiveBlock: (attrs: { id: string; type: string; title: string }) => ReturnType;
     };
+    chapterVideo: {
+      insertChapterVideo: (attrs: { id: string; fileName: string; poster: string | null }) => ReturnType;
+    };
+    youtubeEmbed: {
+      insertYoutube: (youtubeId: string) => ReturnType;
+    };
   }
 }
 
@@ -169,3 +175,105 @@ export const InteractiveBlockNode = Node.create({
     };
   },
 });
+
+/** Video unggahan (fase 4) `<div data-video-id data-file-name data-poster>` — diputar reader lewat URL sementara. */
+export const ChapterVideoNode = Node.create({
+  name: 'chapterVideo',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      id: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-video-id'),
+        renderHTML: (attributes) => ({ 'data-video-id': attributes.id as string }),
+      },
+      fileName: {
+        default: 'Video',
+        parseHTML: (element) => element.getAttribute('data-file-name') ?? 'Video',
+        renderHTML: (attributes) => ({ 'data-file-name': attributes.fileName as string }),
+      },
+      poster: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-poster'),
+        renderHTML: (attributes) => (attributes.poster ? { 'data-poster': attributes.poster as string } : {}),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-video-id]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes)];
+  },
+
+  addCommands() {
+    return {
+      insertChapterVideo:
+        (attrs) =>
+        ({ commands }) =>
+          commands.insertContent({ type: this.name, attrs }),
+    };
+  },
+});
+
+/** Embed YouTube (fase 4) `<div data-youtube-id>` — reader merender iframe youtube-nocookie. */
+export const YoutubeEmbedNode = Node.create({
+  name: 'youtubeEmbed',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      youtubeId: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-youtube-id'),
+        renderHTML: (attributes) => ({ 'data-youtube-id': attributes.youtubeId as string }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'div[data-youtube-id]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes)];
+  },
+
+  addCommands() {
+    return {
+      insertYoutube:
+        (youtubeId) =>
+        ({ commands }) =>
+          commands.insertContent({ type: this.name, attrs: { youtubeId } }),
+    };
+  },
+});
+
+/** Ambil id video dari URL YouTube (watch, youtu.be, shorts, embed) atau id langsung. */
+export function parseYoutubeId(input: string): string | null {
+  const value = input.trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(value)) return value;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.replace(/^www\.|^m\./, '');
+    if (host === 'youtu.be') return /^[A-Za-z0-9_-]{11}$/.test(url.pathname.slice(1)) ? url.pathname.slice(1) : null;
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      const fromQuery = url.searchParams.get('v');
+      if (fromQuery && /^[A-Za-z0-9_-]{11}$/.test(fromQuery)) return fromQuery;
+      const match = /^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})/.exec(url.pathname);
+      return match ? match[1] : null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}

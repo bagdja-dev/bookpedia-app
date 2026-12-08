@@ -2,12 +2,19 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, FileText, Link2, Loader2, Plus, Send, Trash2, Upload } from 'lucide-react';
+import { ArrowUpRight, Check, FileText, Link2, Loader2, Plus, RotateCcw, Send, Trash2, Upload, X } from 'lucide-react';
+
+import { BlockValueSummary } from '@/components/reader/block-value-summary';
 import { toast } from 'sonner';
 
 import {
   BLOCK_TYPE_LABEL,
+  evaluateCalculator,
+  formatCalculatorResult,
   formatFileSize,
+  type CalculatorConfig,
+  type ChapterArtifact,
+  type QuizConfig,
   RESPONSE_STATUS_LABEL,
   type AssignmentConfig,
   type BlockResponse,
@@ -33,6 +40,8 @@ export interface InteractiveBlockViewProps {
   response: BlockResponse | undefined;
   value: BlockValue | undefined;
   saveState: BlockSaveState | undefined;
+  /** Blok artefak: isian pembaca dari blok keluaran (buku sebelumnya). */
+  artifact?: ChapterArtifact;
   /** false = belum login. */
   isLoggedIn: boolean;
   /** false = fitur dimatikan admin: tampil, tidak bisa diisi. */
@@ -194,6 +203,7 @@ export function InteractiveBlockView({
   response,
   value: rawValue,
   saveState,
+  artifact,
   isLoggedIn,
   featureEnabled,
   loginHref,
@@ -206,7 +216,8 @@ export function InteractiveBlockView({
   const [uploadedFiles, setUploadedFiles] = useState<ReaderBlockFile[]>([]);
   const value: BlockValue = rawValue ?? {};
   const status = response?.status ?? 'draft';
-  const locked = block.type === 'assignment' && (status === 'submitted' || status === 'reviewed');
+  const quizGraded = block.type === 'quiz' && value.graded === true;
+  const locked = (block.type === 'assignment' && (status === 'submitted' || status === 'reviewed')) || quizGraded;
   const disabled = !isLoggedIn || !featureEnabled || locked;
   const knownFiles = new Map([...(response?.files ?? []), ...uploadedFiles].map((file) => [file.id, file]));
 
@@ -348,6 +359,139 @@ export function InteractiveBlockView({
         />
       );
       break;
+    case 'calculator': {
+      const config = block.config as CalculatorConfig;
+      const inputs = value.inputs ?? {};
+      const result = evaluateCalculator(config, inputs);
+      body = (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {config.variables.map((variable) => (
+              <label key={variable.name} className="space-y-1 text-sm">
+                <span className="text-[var(--reader-muted)]">
+                  {variable.label}
+                  {variable.unit && ` (${variable.unit})`}
+                </span>
+                <input
+                  inputMode="decimal"
+                  className={FIELD_CLASS}
+                  value={inputs[variable.name] ?? ''}
+                  disabled={disabled}
+                  onChange={(event) => onChange({ inputs: { ...inputs, [variable.name]: event.target.value } })}
+                />
+              </label>
+            ))}
+          </div>
+          <div className="rounded-lg bg-[color-mix(in_srgb,var(--reader-terracotta)_8%,transparent)] px-4 py-3">
+            <p className="text-xs text-[var(--reader-muted)]">{config.resultLabel}</p>
+            <p className="text-xl font-semibold tabular-nums">{formatCalculatorResult(config, result)}</p>
+          </div>
+        </div>
+      );
+      break;
+    }
+    case 'quiz': {
+      const config = block.config as QuizConfig;
+      const answers = value.answers ?? [];
+      const result = response?.quizResult ?? null;
+      const allAnswered = config.questions.every((_, index) => answers[index] !== null && answers[index] !== undefined);
+      body = (
+        <div className="space-y-4">
+          {config.questions.map((question, questionIndex) => {
+            const outcome = result?.items[questionIndex];
+            return (
+              <fieldset key={questionIndex} className="space-y-2">
+                <legend className="text-sm font-medium">
+                  {questionIndex + 1}. {question.prompt}
+                </legend>
+                {question.options.map((option, optionIndex) => {
+                  const chosen = answers[questionIndex] === optionIndex;
+                  const isCorrect = outcome && outcome.correctIndex === optionIndex;
+                  return (
+                    <label
+                      key={optionIndex}
+                      className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
+                        outcome ? (isCorrect ? 'border-green-600' : chosen ? 'border-red-600' : 'border-[var(--reader-border)]') : 'border-[var(--reader-border)]'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        className="mt-0.5 accent-[var(--reader-terracotta)]"
+                        name={`quiz-${block.id}-${questionIndex}`}
+                        checked={chosen}
+                        disabled={disabled}
+                        onChange={() => {
+                          const next = config.questions.map((_, i) => (i === questionIndex ? optionIndex : (answers[i] ?? null)));
+                          onChange({ answers: next, graded: false }, true);
+                        }}
+                      />
+                      <span className="flex-1">{option}</span>
+                      {outcome && isCorrect && <Check className="h-4 w-4 shrink-0 text-green-600" aria-label="Jawaban benar" />}
+                      {outcome && chosen && !isCorrect && <X className="h-4 w-4 shrink-0 text-red-600" aria-label="Jawaban Anda" />}
+                    </label>
+                  );
+                })}
+                {outcome?.explanation && <p className="text-xs text-[var(--reader-muted)]">{outcome.explanation}</p>}
+              </fieldset>
+            );
+          })}
+          {isLoggedIn && featureEnabled && (
+            <div className="flex flex-wrap items-center gap-3">
+              {quizGraded ? (
+                <>
+                  {result && (
+                    <p className="text-sm font-semibold">
+                      Skor {result.score}/{result.total}
+                    </p>
+                  )}
+                  <button type="button" className={BUTTON_CLASS} onClick={() => onChange({ answers: config.questions.map(() => null), graded: false }, true)}>
+                    <RotateCcw className="h-3.5 w-3.5" /> Ulangi
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className={PRIMARY_BUTTON_CLASS}
+                  disabled={!allAnswered}
+                  onClick={() => onChange({ answers: config.questions.map((_, i) => answers[i] ?? null), graded: true }, true)}
+                >
+                  <Check className="h-4 w-4" /> Periksa jawaban
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      );
+      break;
+    }
+    case 'artifact': {
+      const source = artifact?.source;
+      const location = artifact?.sourceLocation;
+      const sourceBook = artifact?.sourceBook;
+      body = !isLoggedIn ? (
+        <p className="text-sm text-[var(--reader-muted)]">Masuk untuk melihat hasil kerja Anda dari buku sebelumnya.</p>
+      ) : source ? (
+        <div className="space-y-2">
+          <p className="text-xs text-[var(--reader-muted)]">
+            Dari {source.book.judul}, Chapter {source.chapter.orderIndex}: <span className="font-medium">{source.blockTitle}</span>
+          </p>
+          <BlockValueSummary type={source.blockType} config={source.blockConfig} value={source.value} files={source.files} onOpenFile={onOpenFile} />
+          <Link href={`/book/${encodeURIComponent(source.book.slug)}/chapter/${source.chapter.orderIndex}`} className={BUTTON_CLASS}>
+            Ubah di {source.book.judul} <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      ) : (
+        <div className="space-y-2 text-sm">
+          <p className="text-[var(--reader-muted)]">Anda belum mengisi bagian ini di buku sebelumnya.</p>
+          {location && sourceBook && (
+            <Link href={`/book/${encodeURIComponent(sourceBook.slug)}/chapter/${location.orderIndex}`} className={BUTTON_CLASS}>
+              Isi dulu di {sourceBook.judul}, Chapter {location.orderIndex} <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </div>
+      );
+      break;
+    }
     case 'assignment': {
       const config = block.config as AssignmentConfig;
       const due = dueDateLabel(config, response);
@@ -427,7 +571,9 @@ export function InteractiveBlockView({
       {body}
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--reader-muted)]">
-        {!isLoggedIn ? (
+        {block.type === 'artifact' ? (
+          <span>Hasil kerja Anda dari buku sebelumnya (estafet artefak).</span>
+        ) : !isLoggedIn ? (
           <Link href={loginHref} className="font-medium text-[var(--reader-terracotta)] hover:underline">
             Masuk untuk mengisi — isian tersimpan di Workbook Anda
           </Link>

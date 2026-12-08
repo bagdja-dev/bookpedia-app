@@ -205,6 +205,7 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
         blocks={chapter.blocks ?? []}
         blockContext={{ platformSlug, bookSlug: slug, orderIndex: chapter.orderIndex }}
         blocksEnabled={config.enableInteractiveBlock}
+        videos={chapter.videos}
         loginHref={`/auth/login?next=${encodeURIComponent(chapterPath)}`}
       />
 

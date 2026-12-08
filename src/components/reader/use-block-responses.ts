@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { apiClient, ApiError } from '@/lib/api-client';
-import type { BlockResponse, BlockValue, ReaderBlockFile } from '@/lib/interactive-blocks';
+import type { BlockResponse, BlockValue, ChapterArtifact, ReaderBlockFile } from '@/lib/interactive-blocks';
 
 const SAVE_DELAY_MS = 1000;
 
@@ -21,11 +21,12 @@ export interface ChapterBlockContext {
  * fase 3). Simpan otomatis (debounce) per blok; nilai lokal tidak ditimpa
  * respons server supaya ketikan tidak "melompat".
  */
-export function useBlockResponses(context: ChapterBlockContext | null, enabled: boolean) {
+export function useBlockResponses(context: ChapterBlockContext | null, enabled: boolean, hasArtifacts = false) {
   const [responses, setResponses] = useState<Record<string, BlockResponse>>({});
   const [values, setValues] = useState<Record<string, BlockValue>>({});
   const [saveState, setSaveState] = useState<Record<string, BlockSaveState>>({});
   const [loaded, setLoaded] = useState(false);
+  const [artifacts, setArtifacts] = useState<Record<string, ChapterArtifact>>({});
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const pending = useRef<Record<string, BlockValue>>({});
 
@@ -50,6 +51,20 @@ export function useBlockResponses(context: ChapterBlockContext | null, enabled: 
       cancelled = true;
     };
   }, [basePath, enabled]);
+
+  // Fase 4 — isian pembaca dari blok keluaran (buku sebelumnya) untuk blok artefak di Chapter ini.
+  useEffect(() => {
+    if (!enabled || !basePath || !hasArtifacts) return;
+    let cancelled = false;
+    void apiClient<ChapterArtifact[]>(`${basePath}/artifacts`)
+      .then((list) => {
+        if (!cancelled) setArtifacts(Object.fromEntries(list.map((artifact) => [artifact.blockId, artifact])));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [basePath, enabled, hasArtifacts]);
 
   useEffect(() => {
     const scheduled = timers.current;
@@ -143,5 +158,5 @@ export function useBlockResponses(context: ChapterBlockContext | null, enabled: 
     [context],
   );
 
-  return { responses, values, saveState, loaded, setValue, submit, uploadFile, fileUrl };
+  return { responses, values, saveState, loaded, artifacts, setValue, submit, uploadFile, fileUrl };
 }

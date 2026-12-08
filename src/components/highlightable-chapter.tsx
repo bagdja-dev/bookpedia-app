@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { withSectionAnchors } from '@/lib/chapter-sections';
+import { withChapterMedia, type ChapterVideoPlayback } from '@/lib/chapter-media';
 import { useAuth } from '@/hooks/use-auth';
 import { buildCopyAttribution } from '@/lib/copy-attribution';
 import type { HighlightDto } from '@/lib/reader-types';
@@ -90,6 +91,8 @@ interface HighlightableChapterProps {
   blocksEnabled?: boolean;
   /** URL login dengan `next` kembali ke Chapter ini. */
   loginHref?: string;
+  /** Konten edukasi fase 4 — URL putar sementara video unggahan, per id. */
+  videos?: ChapterVideoPlayback;
 }
 
 interface PendingSelection {
@@ -129,6 +132,7 @@ export function HighlightableChapter({
   blockContext,
   blocksEnabled = false,
   loginHref = '/auth/login',
+  videos,
 }: HighlightableChapterProps) {
   const { isLoggedIn } = useAuth();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -139,13 +143,19 @@ export function HighlightableChapter({
   const [blockTargets, setBlockTargets] = useState<HTMLElement[]>([]);
   const [domVersion, setDomVersion] = useState(0);
   const blocksById = useMemo(() => new Map(blocks.map((block) => [block.id, block])), [blocks]);
-  const blockResponses = useBlockResponses(blocks.length > 0 ? (blockContext ?? null) : null, isLoggedIn && blocks.length > 0);
+  const hasArtifactBlocks = useMemo(() => blocks.some((block) => block.type === 'artifact'), [blocks]);
+  const blockResponses = useBlockResponses(
+    blocks.length > 0 ? (blockContext ?? null) : null,
+    isLoggedIn && blocks.length > 0,
+    hasArtifactBlocks,
+  );
   // Gambar Chapter (konten edukasi, plan §5.1) dimuat malas — atribut
   // `loading` tidak disimpan di DB (di luar whitelist sanitizer), jadi
   // ditambahkan saat render. Tidak mengubah textContent → offset highlight aman.
   const renderedKonten = useMemo(
-    () => withSectionAnchors(konten.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"')),
-    [konten],
+    () =>
+      withChapterMedia(withSectionAnchors(konten.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"')), videos),
+    [konten, videos],
   );
 
   /** Lampiran privat: minta URL unduhan sementara (akses dicek API seperti baca Chapter). */
@@ -395,6 +405,7 @@ export function HighlightableChapter({
             response={blockResponses.responses[block.id]}
             value={blockResponses.values[block.id]}
             saveState={blockResponses.saveState[block.id]}
+            artifact={blockResponses.artifacts[block.id]}
             isLoggedIn={isLoggedIn}
             featureEnabled={blocksEnabled}
             loginHref={loginHref}
