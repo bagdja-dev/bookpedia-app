@@ -12,7 +12,8 @@ const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/dashboard/books', label: 'Book & Chapter', icon: Library },
   { href: '/dashboard/series', label: 'Series', icon: Rows3 },
-  { href: '/dashboard/monetization/sales', label: 'Penjualan', icon: BadgeDollarSign },
+  // Disembunyikan saat monetisasi Platform OFF; /dashboard/monetization/sales tetap bisa dibuka lewat URL.
+  { href: '/dashboard/monetization/sales', label: 'Penjualan', icon: BadgeDollarSign, requiresMonetization: true },
   { href: '/dashboard/inbox', label: 'Inbox', icon: MessageCircle },
   { href: '/dashboard/assignments', label: 'Tugas Pembaca', icon: ClipboardCheck, requiresInteractive: true },
   { href: '/dashboard/disclaimer-templates', label: 'Template Disclaimer', icon: FileText },
@@ -33,7 +34,11 @@ export function Sidebar({ title, icon, isOpen, onClose, collapsed, onToggleColla
   const pathname = usePathname();
   const { config } = usePlatformContext();
   // Konten edukasi fase 3 — menu Tugas Pembaca hanya bila Platform mengaktifkan blok interaktif.
-  const navItems = NAV_ITEMS.filter((item) => !('requiresInteractive' in item) || config.enableInteractiveBlock);
+  const navItems = NAV_ITEMS.filter(
+    (item) =>
+      (!('requiresInteractive' in item) || config.enableInteractiveBlock) &&
+      (!('requiresMonetization' in item) || config.monetizationEnabled),
+  );
 
   return (
     <>

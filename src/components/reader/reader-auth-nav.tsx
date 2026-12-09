@@ -35,9 +35,11 @@ interface ReaderAuthNavProps {
   lockStudio: boolean;
   /** Konten edukasi fase 3 — tampilkan menu Workbook bila Platform mengaktifkan blok interaktif. */
   showWorkbook?: boolean;
+  /** Slug Platform — dipakai cek "pernah beli" untuk menu Pembelian Saya. */
+  platformSlug: string;
 }
 
-export function ReaderAuthNav({ lockStudio, showWorkbook = false }: ReaderAuthNavProps) {
+export function ReaderAuthNav({ lockStudio, showWorkbook = false, platformSlug }: ReaderAuthNavProps) {
   const { user, isLoggedIn, loading } = useAuth();
   const pathname = usePathname();
 
@@ -77,6 +79,25 @@ export function ReaderAuthNav({ lockStudio, showWorkbook = false }: ReaderAuthNa
       cancelled = true;
     };
   }, [lockStudio, isLoggedIn]);
+
+  // Menu "Pembelian Saya" hanya untuk yang pernah beli (akses atau order
+  // PENDING/PAID). Disembunyikan selama cek berjalan atau bila gagal.
+  const [hasPurchases, setHasPurchases] = useState(false);
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    let cancelled = false;
+    apiClient<{ hasPurchases: boolean }>(`/public/platforms/${encodeURIComponent(platformSlug)}/me/purchases/exists`)
+      .then((data) => {
+        if (!cancelled) setHasPurchases(data.hasPurchases === true);
+      })
+      .catch(() => {
+        if (!cancelled) setHasPurchases(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn, platformSlug]);
 
   if (loading || (isLoggedIn && lockStudio && libraryChecking)) {
     return <div className="h-9 w-9" aria-hidden />;
@@ -157,12 +178,14 @@ export function ReaderAuthNav({ lockStudio, showWorkbook = false }: ReaderAuthNa
               </Link>
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem asChild className="focus:bg-[#fbf6ee] focus:text-[#c1502e]">
-            <Link href="/my/purchases">
-              <ShoppingBag />
-              Pembelian Saya
-            </Link>
-          </DropdownMenuItem>
+          {hasPurchases && (
+            <DropdownMenuItem asChild className="focus:bg-[#fbf6ee] focus:text-[#c1502e]">
+              <Link href="/my/purchases">
+                <ShoppingBag />
+                Pembelian Saya
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem asChild className="focus:bg-[#fbf6ee] focus:text-[#c1502e]">
             <Link href="/inbox">
               <MessageCircle />

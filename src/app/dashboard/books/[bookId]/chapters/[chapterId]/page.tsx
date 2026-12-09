@@ -108,6 +108,8 @@ export default function ChapterEditorPage({
   const router = useRouter();
   const { config } = usePlatformContext();
   const isManualMode = config.studioEditMode === 'manual';
+  // Mode `both`: auto save tetap jalan, tombol Simpan juga tampil untuk simpan seketika.
+  const isAutoWithSaveButton = config.studioEditMode === 'both';
 
   // Blok interaktif Chapter ini (konten edukasi fase 3) — dibuat via API, penandanya di HTML.
   const blockApi = useMemo<ChapterBlockApi>(() => {
@@ -137,6 +139,8 @@ export default function ChapterEditorPage({
   const [deletingChapterId, setDeletingChapterId] = useState<string | null>(null);
 
   const skipAutosaveRef = useRef(true);
+  // Timer autosave yang sedang menunggu — dibatalkan saat penulis klik Simpan (mode `both`).
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Daftar Chapter untuk sidebar mini-navigasi — cukup dimuat sekali per Book.
   useEffect(() => {
@@ -192,6 +196,7 @@ export default function ChapterEditorPage({
     if (!chapter) return;
 
     const timer = setTimeout(() => {
+      autosaveTimerRef.current = null;
       (async () => {
         setSaveStatus('saving');
         try {
@@ -213,13 +218,22 @@ export default function ChapterEditorPage({
         }
       })();
     }, AUTOSAVE_DELAY_MS);
+    autosaveTimerRef.current = timer;
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      autosaveTimerRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [judul, konten]);
 
   async function handleManualSave() {
     if (!chapter) return;
+    // Mode `both`: simpan sekarang, jadi autosave yang masih menunggu tidak perlu jalan lagi.
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
     setSaveStatus('saving');
     try {
       const updated = await apiClient<Chapter>(`/books/${bookId}/chapters/${chapterId}`, {
@@ -229,12 +243,13 @@ export default function ChapterEditorPage({
       setChapter(updated);
       setChapters((prev) => prev?.map((c) => (c.id === updated.id ? updated : c)) ?? prev);
       if (reportRemovedElements(updated)) {
-            // Samakan editor dengan isi tersimpan tanpa memicu autosave ulang.
-            skipAutosaveRef.current = true;
-            setKonten(updated.konten ?? '');
-          }
+        // Samakan editor dengan isi tersimpan tanpa memicu autosave ulang.
+        skipAutosaveRef.current = true;
+        setKonten(updated.konten ?? '');
+      }
       setSaveStatus('saved');
-      setIsEditing(false);
+      // Mode manual kembali ke baca saja; mode `both` tetap bisa langsung lanjut mengetik.
+      if (isManualMode) setIsEditing(false);
       toast.success('Draft berhasil disimpan.');
     } catch (err) {
       setSaveStatus('error');
@@ -358,6 +373,17 @@ export default function ChapterEditorPage({
                 Edit
               </>
             )}
+          </Button>
+        )}
+        {isAutoWithSaveButton && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={saveStatus === 'saving'}
+            onClick={handleManualSave}
+          >
+            <Save className="mr-1.5 h-3.5 w-3.5" />
+            {saveStatus === 'saving' ? 'Menyimpan…' : 'Simpan'}
           </Button>
         )}
         <Button

@@ -221,6 +221,8 @@ export interface Chapter {
   konten: string | null;
   orderIndex: number;
   status: ChapterStatus;
+  /** Digratiskan manual oleh penulis di luar batas chapter gratis (cuplikan). */
+  isFree: boolean;
   contentVersion: number;
   publishedAt: string | null;
   /** Fase 7 — total dibaca Chapter ini, read-only. */
@@ -370,6 +372,11 @@ export interface StudioMonetization {
   partnerReady: boolean;
   prices: ContentPrice[];
   allFreeBookIds: string[];
+  /** Book tanpa chapter berbayar terbit — harga tersimpan tapi belum ditawarkan. */
+  noPaidChapterBookIds: string[];
+  /** Series Studio tanpa Book terbit yang punya chapter berbayar. */
+  noPaidChapterSeriesIds: string[];
+  libraryHasPaidChapter: boolean;
   minPrice: number;
   maxPrice: number;
 }
@@ -431,4 +438,15 @@ export interface ChapterAttachment {
 export interface ChapterAttachmentDownloadUrl {
   url: string;
   expiresIn: number;
+}
+
+/** `GET /me/wallet` — ringkasan wallet personal IDR (detail di Bagdja Pay). */
+export interface MyWalletDto {
+  walletId: string;
+  currency: string;
+  balance: number;
+  heldBalance: number;
+  withdrawalHeldBalance: number;
+  /** Halaman dompet Bagdja Pay: riwayat, top up, tarik dana. */
+  walletUrl: string;
 }

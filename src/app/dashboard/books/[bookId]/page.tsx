@@ -4,7 +4,7 @@ import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowLeft, ArrowUp, ArrowDown, Eye, EyeOff, FileText, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown, Eye, EyeOff, FileText, Gift, Pencil, Plus, Trash2 } from 'lucide-react';
 
 import { BookPromotionsEditor } from '@/components/book-promotions-editor';
 import { LoadingSpinner } from '@/components/loading-spinner';
@@ -18,6 +18,7 @@ import { BOOK_TYPE_BADGE_LABEL } from '@/lib/book-byline';
 import { BookCommentsButton } from '@/components/reader/book-comments-button';
 import { ChapterCommentsButton } from '@/components/reader/chapter-comments-button';
 import { usePlatformContext } from '@/context/platform-context';
+import { isWithinFreeLimit, resolveEffectiveMaxFreeChapters } from '@/lib/free-chapters';
 import type { Book, Chapter, ReorderChapterPayload } from '@/lib/types';
 
 function ChapterRow({
@@ -34,6 +35,11 @@ function ChapterRow({
   onDelete,
   deletingId,
   showRating,
+  effectiveMaxFree,
+  lockedLabel,
+  allowManualFree,
+  onToggleFree,
+  freeTogglingId,
 }: {
   chapter: Chapter;
   index: number;
@@ -49,8 +55,19 @@ function ChapterRow({
   deletingId: string | null;
   /** Fase 7 — tampilkan rating Chapter ini, cuma relevan kalau Platform ratingMode="chapter". */
   showRating: boolean;
+  /** Batas chapter gratis efektif Book ini (0 = semua gratis). */
+  effectiveMaxFree: number;
+  /** Label chapter di luar jatah gratis: "Berbayar" bila monetisasi aktif, selain itu "Perlu login". */
+  lockedLabel: string;
+  /** Admin Platform mengizinkan chapter gratis manual. OFF = tanda `isFree` diabaikan. */
+  allowManualFree: boolean;
+  onToggleFree: (chapter: Chapter) => void;
+  freeTogglingId: string | null;
 }) {
   const isPublished = chapter.status === 'published';
+  const withinLimit = isWithinFreeLimit(effectiveMaxFree, chapter.orderIndex);
+  const manualFree = allowManualFree && chapter.isFree;
+  const isFree = withinLimit || manualFree;
   const isPublishing = publishingId === chapter.id;
   const isDeleting = deletingId === chapter.id;
 
@@ -94,7 +111,35 @@ function ChapterRow({
             {CHAPTER_STATUS_LABEL[chapter.status]}
           </Badge>
 
+          {effectiveMaxFree > 0 && (
+            <Badge
+              variant="outline"
+              className={isFree ? 'border-emerald-300 text-emerald-700' : 'border-amber-300 text-amber-700'}
+              title={
+                withinLimit
+                  ? `Gratis: termasuk ${effectiveMaxFree} chapter pertama.`
+                  : manualFree
+                    ? 'Digratiskan manual sebagai cuplikan.'
+                    : 'Di luar jatah chapter gratis.'
+              }
+            >
+              {withinLimit ? 'Gratis' : manualFree ? 'Gratis (cuplikan)' : lockedLabel}
+            </Badge>
+          )}
+
           <div className="flex shrink-0 items-center gap-1">
+            {allowManualFree && effectiveMaxFree > 0 && !withinLimit && (
+              <Button
+                variant={chapter.isFree ? 'default' : 'outline'}
+                size="icon-sm"
+                disabled={freeTogglingId === chapter.id}
+                title={chapter.isFree ? 'Batalkan gratis' : 'Gratiskan chapter ini (cuplikan)'}
+                aria-pressed={chapter.isFree}
+                onClick={() => onToggleFree(chapter)}
+              >
+                <Gift className="h-4 w-4" />
+              </Button>
+            )}
             <Button
               variant="outline"
               size="icon-sm"
@@ -152,6 +197,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
   const [publishingId, setPublishingId] = useState<string | null>(null);
   const [publishingBook, setPublishingBook] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [freeTogglingId, setFreeTogglingId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -187,7 +233,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
     setReordering(true);
     try {
       const payload: ReorderChapterPayload = {
-        items: reordered.map((c, i) => ({ id: c.id, orderIndex: i })),
+        // order_index mulai dari 1 (API menolak 0; aturan chapter gratis memakai order_index <= batas).
+        items: reordered.map((c, i) => ({ id: c.id, orderIndex: i + 1 })),
       };
       const updated = await apiClient<Chapter[]>(`/books/${bookId}/chapters/reorder`, {
         method: 'PATCH',
@@ -218,6 +265,23 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
       toast.error(err instanceof ApiError ? err.message : 'Gagal mengubah status Chapter.');
     } finally {
       setPublishingId(null);
+    }
+  }
+
+  async function handleToggleFree(chapter: Chapter) {
+    const next = !chapter.isFree;
+    setFreeTogglingId(chapter.id);
+    try {
+      const updated = await apiClient<Chapter>(`/books/${bookId}/chapters/${chapter.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isFree: next }),
+      });
+      setChapters((prev) => prev?.map((c) => (c.id === updated.id ? updated : c)) ?? prev);
+      toast.success(next ? 'Chapter digratiskan — bisa dibaca semua pembaca tanpa membeli.' : 'Chapter kembali mengikuti batas chapter gratis.');
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Gagal mengubah status gratis Chapter.');
+    } finally {
+      setFreeTogglingId(null);
     }
   }
 
@@ -281,6 +345,18 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
   if (!book || !chapters) {
     return <LoadingSpinner label="Memuat Book…" />;
   }
+
+  const effectiveMaxFree = resolveEffectiveMaxFreeChapters(config.maxFreeChapters, book.maxFreeChapters);
+  const lockedLabel = config.monetizationEnabled ? 'Berbayar' : 'Perlu login';
+  const publishedChapters = chapters.filter((chapter) => chapter.status === 'published');
+  // Tanda gratis manual hanya berlaku bila admin Platform mengizinkannya.
+  const allowManualFree = config.allowManualFreeChapter;
+  const lockedPublishedCount = publishedChapters.filter(
+    (chapter) => !(allowManualFree && chapter.isFree) && !isWithinFreeLimit(effectiveMaxFree, chapter.orderIndex),
+  ).length;
+  const manualFreeCount = allowManualFree
+    ? chapters.filter((chapter) => chapter.isFree && !isWithinFreeLimit(effectiveMaxFree, chapter.orderIndex)).length
+    : 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -369,6 +445,24 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
           </Button>
         </div>
 
+        {chapters.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {effectiveMaxFree === 0
+              ? 'Semua chapter Book ini gratis.'
+              : `Chapter urutan 1–${effectiveMaxFree} gratis`}
+            {effectiveMaxFree > 0 && manualFreeCount > 0 && ` · ${manualFreeCount} digratiskan manual`}
+            {effectiveMaxFree > 0 && ` · ${lockedPublishedCount} chapter terbit ${lockedLabel.toLowerCase()}`}
+            {allowManualFree && effectiveMaxFree > 0 && ' · Ikon hadiah menggratiskan chapter tertentu sebagai cuplikan.'}
+          </p>
+        )}
+
+        {config.monetizationEnabled && effectiveMaxFree > 0 && lockedPublishedCount === 0 && (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            Belum ada chapter berbayar yang terbit, jadi Book ini belum ditawarkan untuk dibeli walaupun sudah diberi harga.
+            Terbitkan chapter setelah urutan {effectiveMaxFree}{allowManualFree ? ' (yang tidak digratiskan)' : ''} agar tombol Beli muncul.
+          </p>
+        )}
+
         {chapters.length === 0 ? (
           <div className="flex min-h-[30vh] flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-center">
             <p className="text-sm text-muted-foreground">Belum ada Chapter. Mulai tulis Chapter pertama.</p>
@@ -391,6 +485,11 @@ export default function BookDetailPage({ params }: { params: Promise<{ bookId: s
                 onDelete={handleDeleteChapter}
                 deletingId={deletingId}
                 showRating={config.enableRating && config.ratingMode === 'chapter'}
+                effectiveMaxFree={effectiveMaxFree}
+                lockedLabel={lockedLabel}
+                allowManualFree={allowManualFree}
+                onToggleFree={handleToggleFree}
+                freeTogglingId={freeTogglingId}
               />
             ))}
           </div>

@@ -228,7 +228,8 @@ export interface PlatformProfileDto {
   notificationSoundUrl: string | null;
   colors: PlatformColors;
   lockStudio: boolean;
-  studioEditMode: 'auto' | 'manual';
+  /** `both` = auto save + tombol Simpan tampil bersamaan. */
+  studioEditMode: 'auto' | 'manual' | 'both';
   rendererKey: string;
   adSlots: PlatformAdSlots;
   donation: PublicDonationSettings | null;
@@ -269,8 +270,12 @@ export interface PlatformProfileDto {
   enableChapterAttachment: boolean;
   /** Konten Chapter fase 3 — blok interaktif, Workbook, Tugas Pembaca. */
   enableInteractiveBlock: boolean;
+  /** Penulis boleh menggratiskan chapter tertentu di luar batas (cuplikan). OFF = hanya maxFreeChapters. */
+  allowManualFreeChapter: boolean;
   /** Konten Chapter fase 4 — video unggahan (privat) & embed YouTube. */
   enableChapterVideo: boolean;
+  /** Monetisasi Platform aktif. false → menu Penjualan Studio disembunyikan (URL tetap bisa dibuka). */
+  monetizationEnabled: boolean;
   /** Template anatomi bab efektif Platform. */
   chapterTemplate: ChapterTemplateSection[];
   /** Perlindungan konten — atribusi (potongan + tautan sumber) saat isi Chapter disalin. */
@@ -417,6 +422,8 @@ export interface LibraryProfileDto {
   seoSuffix: string | null;
   createdAt: string;
   books: BookCatalogDto[];
+  /** Book diturunkan karena monetisasi dimatikan — hanya pembeli yang bisa melihat. */
+  unavailableBookCount?: number;
 }
 
 export interface BookChapterSummary {
@@ -439,6 +446,18 @@ export interface SeriesPublicDetailDto {
   id: string;
   nama: string;
   books: BookCatalogDto[];
+  /** Book diturunkan karena monetisasi dimatikan — hanya pembeli yang bisa melihat. */
+  unavailableBookCount?: number;
+}
+
+/** `GET /public/platforms/:slug/me/{series|libraries}/:id/books`. */
+export interface AccessibleBookDto extends BookCatalogDto {
+  /** Diturunkan dari katalog karena monetisasi dimatikan; tetap bisa dibaca pembeli. */
+  hiddenFromCatalog: boolean;
+}
+
+export interface MyAccessibleBooksDto {
+  books: AccessibleBookDto[];
 }
 
 export interface BookDetailDto {
@@ -586,12 +605,15 @@ export interface ContentOfferDto {
   currency: string;
 }
 
+/** Respons GET …/books/:slug/offers dan …/series/:id/offers (bentuk sama, lihat SeriesOffersResponseDto API). */
 export interface BookOffersDto {
   monetized: boolean;
   isOwner: boolean;
   access: { scopeType: ContentScopeTypeDto; expiresAt: string | null } | null;
   offers: ContentOfferDto[];
 }
+
+export type SeriesOffersDto = BookOffersDto;
 
 export interface PurchaseStatusDto {
   status: ContentOrderStatusDto;

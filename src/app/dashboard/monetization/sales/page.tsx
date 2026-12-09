@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ChartColumn } from 'lucide-react';
+import { ChartColumn, CircleOff } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { usePlatformContext } from '@/context/platform-context';
 import { apiClient, ApiError } from '@/lib/api-client';
 import type { StudioSales } from '@/lib/types';
 
@@ -22,6 +23,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 export default function StudioSalesPage() {
+  const { config } = usePlatformContext();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<StudioSales | null>(null);
   const [loading, setLoading] = useState(true);
@@ -54,6 +56,17 @@ export default function StudioSalesPage() {
           Monetize di Pengaturan (langganan Studio), di halaman Series, dan di detail Book.
         </p>
       </div>
+
+      {/* Menu Penjualan disembunyikan saat monetisasi OFF; halaman ini tetap bisa dibuka lewat URL. */}
+      {!config.monetizationEnabled && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <CircleOff className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            <span className="font-medium">Monetisasi sudah dinonaktifkan oleh admin Platform.</span> Penjualan baru
+            berhenti dan harga tidak bisa diubah. Riwayat penjualan dan bagian Anda di bawah tetap bisa dilihat.
+          </p>
+        </div>
+      )}
 
       {error && (
         <div className="space-y-3 rounded-xl border border-destructive/40 p-4">

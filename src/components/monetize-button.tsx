@@ -8,7 +8,7 @@ import { BadgeDollarSign, Info } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { RupiahInput } from '@/components/rupiah-input';
 import { apiClient, ApiError } from '@/lib/api-client';
 import type { ContentPlan, ContentPrice, ContentScopeType, StudioMonetization, UpsertContentPricePayload } from '@/lib/types';
 
@@ -107,18 +107,12 @@ function PriceRow({ label, scopeType, scopeId, plan, current, authorShare, minPr
         {current?.isActive && <Badge>Dijual</Badge>}
       </div>
       <div className="flex items-center gap-2">
-        <Input
+        <RupiahInput
           aria-label={`Harga ${label}`}
-          type="number"
-          inputMode="numeric"
-          min={minPrice}
-          max={maxPrice}
-          step={1000}
           placeholder="Tidak dijual"
-          className="flex-1"
           value={value}
           disabled={disabled}
-          onChange={(event) => setValue(event.target.value)}
+          onValueChange={setValue}
         />
         <Button size="sm" disabled={disabled || !valid || !changed} onClick={() => void save()}>
           {current && !current.isActive && !changed ? 'Aktifkan' : 'Simpan'}
@@ -193,6 +187,14 @@ export function MonetizeButton({ scopeType, scopeId, targetName, className }: Mo
   const activeCount = prices.filter((price) => price.isActive).length;
   const authorShare = overview.authorSharePercentage ?? 0;
   const allFree = scopeType === 'book' && overview.allFreeBookIds.includes(targetId);
+  // Harga boleh disimpan, tapi belum ditawarkan ke pembaca sampai ada chapter berbayar yang terbit.
+  const noPaidChapter =
+    !allFree &&
+    (scopeType === 'book'
+      ? overview.noPaidChapterBookIds.includes(targetId)
+      : scopeType === 'series'
+        ? overview.noPaidChapterSeriesIds.includes(targetId)
+        : !overview.libraryHasPaidChapter);
   const title = scopeType === 'library' ? 'Langganan Studio' : scopeType === 'series' ? 'Langganan Series' : 'Jual Book';
 
   return (
@@ -221,6 +223,15 @@ export function MonetizeButton({ scopeType, scopeId, targetName, className }: Mo
               {!overview.partnerReady && ' Saat menyimpan harga pertama, Studio didaftarkan sebagai penerima di Bagdja Pay.'}
             </p>
           </div>
+
+          {noPaidChapter && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              {scopeType === 'book'
+                ? 'Book ini belum punya chapter berbayar yang terbit (semua masih di dalam batas gratis atau digratiskan). '
+                : 'Belum ada Book terbit di sini yang punya chapter berbayar. '}
+              Harga tetap bisa disimpan, tapi tombol Beli baru muncul untuk pembaca setelah ada chapter berbayar yang terbit.
+            </p>
+          )}
 
           <div className="space-y-2">
             {SCOPE_PLANS[scopeType].map((plan) => (
