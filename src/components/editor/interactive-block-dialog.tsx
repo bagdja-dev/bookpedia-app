@@ -92,6 +92,8 @@ interface Props {
 export function InteractiveBlockDialog({ draft, onClose, onSave, loadArtifactKeys }: Props) {
   const [title, setTitle] = useState('');
   const [config, setConfig] = useState<BlockConfig | null>(null);
+  /** Draft pemilik `config` — cegah render pertama memakai config jenis blok sebelumnya. */
+  const [configDraft, setConfigDraft] = useState<Props['draft']>(null);
   const [artifactKey, setArtifactKey] = useState('');
   const [artifactKeys, setArtifactKeys] = useState<LibraryArtifactKey[] | null>(null);
   const [saving, setSaving] = useState(false);
@@ -102,7 +104,9 @@ export function InteractiveBlockDialog({ draft, onClose, onSave, loadArtifactKey
     // Isi ulang form setiap kali dialog dibuka untuk blok lain.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setTitle(draft.title);
-    setConfig(draft.id ? draft.config : { ...defaultConfig(draft.type), ...(draft.config as object) });
+    // Selalu gabung dengan default agar field yang hilang (mis. `questions`) tidak bikin crash.
+    setConfig({ ...defaultConfig(draft.type), ...(draft.config as object) } as BlockConfig);
+    setConfigDraft(draft);
     setArtifactKey(draft.artifactKey ?? '');
     setPreview({});
     if (draft.type === 'artifact' && loadArtifactKeys) {
@@ -113,7 +117,7 @@ export function InteractiveBlockDialog({ draft, onClose, onSave, loadArtifactKey
     }
   }, [draft, loadArtifactKeys]);
 
-  if (!draft || !config) return null;
+  if (!draft || !config || configDraft !== draft) return null;
   const type = draft.type;
 
   function patch(next: Partial<BlockConfig>) {

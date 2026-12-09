@@ -9,7 +9,6 @@ import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/r
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Columns3,
   Clapperboard,
   LayoutTemplate,
   Puzzle,
@@ -20,9 +19,7 @@ import {
   SquareDashed,
   ImagePlus,
   Link2,
-  Rows3,
   Table as TableIcon,
-  TableCellsMerge,
   Trash2,
   TriangleAlert,
   Unlink,
@@ -40,6 +37,7 @@ import {
   type CalloutKind,
 } from '@/components/editor/chapter-blocks';
 import { InteractiveBlockDialog, type BlockDraft } from '@/components/editor/interactive-block-dialog';
+import { TableMenu } from '@/components/editor/table-menu';
 import {
   BLOCK_TYPE_LABEL,
   INTERACTIVE_BLOCK_TYPES,
@@ -368,28 +366,14 @@ function MediaToolbarButtons({
       {state.inTable && (
         <>
           <ToolbarSeparator />
-          {features.table && (
-            <>
-              <ToolbarButton title="Tambah baris di bawah" disabled={disabled} onClick={() => editor.chain().focus().addRowAfter().run()}>
-                <Rows3 className="h-3.5 w-3.5" />+
-              </ToolbarButton>
-              <ToolbarButton title="Hapus baris" disabled={disabled} onClick={() => editor.chain().focus().deleteRow().run()}>
-                <Rows3 className="h-3.5 w-3.5" />−
-              </ToolbarButton>
-              <ToolbarButton title="Tambah kolom di kanan" disabled={disabled} onClick={() => editor.chain().focus().addColumnAfter().run()}>
-                <Columns3 className="h-3.5 w-3.5" />+
-              </ToolbarButton>
-              <ToolbarButton title="Hapus kolom" disabled={disabled} onClick={() => editor.chain().focus().deleteColumn().run()}>
-                <Columns3 className="h-3.5 w-3.5" />−
-              </ToolbarButton>
-              <ToolbarButton title="Jadikan/lepas baris judul" disabled={disabled} onClick={() => editor.chain().focus().toggleHeaderRow().run()}>
-                <TableCellsMerge className="h-3.5 w-3.5" />
-              </ToolbarButton>
-            </>
+          {features.table ? (
+            <TableMenu editor={editor} disabled={disabled} />
+          ) : (
+            // Fitur tabel dimatikan admin: tabel lama tetap boleh dihapus, tapi tidak diubah.
+            <ToolbarButton title="Hapus tabel" disabled={disabled} onClick={() => editor.chain().focus().deleteTable().run()}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </ToolbarButton>
           )}
-          <ToolbarButton title="Hapus tabel" disabled={disabled} onClick={() => editor.chain().focus().deleteTable().run()}>
-            <Trash2 className="h-3.5 w-3.5" />
-          </ToolbarButton>
         </>
       )}
 

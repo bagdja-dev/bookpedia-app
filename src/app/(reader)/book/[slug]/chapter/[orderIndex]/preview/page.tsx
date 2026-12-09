@@ -21,7 +21,7 @@ async function loadPreview(slug: string, orderIndex: string) {
   const platformSlug = await getPlatformSlug();
   const [config, chapter] = await Promise.all([
     getPlatformConfig(platformSlug),
-    publicFetch<ChapterPreviewDto>(`/public/platforms/${platformSlug}/books/${slug}/chapters/${orderIndex}/preview`),
+    publicFetch<ChapterPreviewDto>(`/public/platforms/${platformSlug}/books/${slug}/chapters/${orderIndex}/preview`, { fresh: true }),
   ]);
   return { config, chapter };
 }

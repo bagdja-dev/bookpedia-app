@@ -102,14 +102,24 @@ const PLATFORM_CONFIG_FALLBACK: PlatformProfileDto = {
  * di halaman detail (Library/Book/Chapter) memanggil `notFound()` dari
  * `next/navigation` saat menerima `null`; pemanggil di halaman katalog
  * (list, tidak pernah 404) menampilkan state kosong/error ringan.
+ *
+ * `fresh: true` = tanpa cache. Dipakai isi & preview Chapter: cache ISR yang
+ * gagal diperbarui (API menjawab 404 setelah Book diturunkan) TIDAK diganti
+ * Next, sehingga salinan lama — isi versi lama, status gratis lama — terus
+ * disajikan ke semua pengunjung.
  */
-export async function publicFetch<T>(path: string): Promise<T | null> {
+export async function publicFetch<T>(path: string, options: { fresh?: boolean } = {}): Promise<T | null> {
   try {
-    const res = await fetch(`${API_BASE}${path}`, {
-      // ISR — konten publik cukup segar tiap 60 detik, tidak perlu
-      // full-dynamic per request seperti rute Studio.
-      next: { revalidate: 60 },
-    });
+    const res = await fetch(
+      `${API_BASE}${path}`,
+      options.fresh
+        ? { cache: 'no-store' }
+        : {
+            // ISR — konten publik cukup segar tiap 60 detik, tidak perlu
+            // full-dynamic per request seperti rute Studio.
+            next: { revalidate: 60 },
+          },
+    );
 
     if (res.status === 404) {
       return null;

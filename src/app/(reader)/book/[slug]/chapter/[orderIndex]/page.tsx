@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: ChapterPageProps): Promise<Me
   // dibutuhkan di sini dan untuk Chapter terkunci memang tidak boleh diambil tanpa login.
   const [config, chapter] = await Promise.all([
     getPlatformConfig(platformSlug),
-    publicFetch<ChapterPreviewDto>(`/public/platforms/${platformSlug}/books/${slug}/chapters/${orderIndex}/preview`),
+    publicFetch<ChapterPreviewDto>(`/public/platforms/${platformSlug}/books/${slug}/chapters/${orderIndex}/preview`, { fresh: true }),
   ]);
   if (!chapter) {
     return { title: `Chapter tidak ditemukan — ${config.nama}` };
@@ -72,14 +72,14 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
 
   const [config, preview, publicBookDetail] = await Promise.all([
     getPlatformConfig(platformSlug),
-    publicFetch<ChapterPreviewDto>(`${apiPath}/preview`),
+    publicFetch<ChapterPreviewDto>(`${apiPath}/preview`, { fresh: true }),
     publicFetch<BookDetailDto>(`/public/platforms/${platformSlug}/books/${slug}`),
   ]);
 
   let chapter: ChapterReadDto | null;
   let bookDetail = publicBookDetail;
   if (preview?.isFree) {
-    chapter = await publicFetch<ChapterReadDto>(apiPath);
+    chapter = await publicFetch<ChapterReadDto>(apiPath, { fresh: true });
   } else {
     const { token } = await getSession();
     if (!token) {
