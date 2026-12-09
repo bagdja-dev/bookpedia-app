@@ -1,5 +1,6 @@
 'use client';
 
+import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight';
 import { Image } from '@tiptap/extension-image';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { TableKit } from '@tiptap/extension-table';
@@ -10,6 +11,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Clapperboard,
+  SquareCode,
   LayoutTemplate,
   Puzzle,
   Youtube,
@@ -47,6 +49,7 @@ import {
 } from '@/lib/interactive-blocks';
 import { ImageInsertDialog, TextPromptDialog, validateLinkHref } from '@/components/editor/chapter-media-dialogs';
 import { hasLockedNodes, LockedContent, stripDisabledPastedHtml } from '@/components/editor/locked-content-extension';
+import { CODE_LANGUAGES, DEFAULT_CODE_LANGUAGE, lowlight } from '@/lib/code-highlight';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -400,6 +403,46 @@ function MediaToolbarButtons({
   );
 }
 
+/** Code block + pilihan bahasa. Pewarnaan di editor dari CodeBlockLowlight, tidak ikut tersimpan. */
+function CodeBlockControls({ editor, disabled }: { editor: Editor; disabled: boolean }) {
+  const state = useEditorState({
+    editor,
+    selector: ({ editor: current }) => ({
+      inCodeBlock: current.isActive('codeBlock'),
+      language: (current.getAttributes('codeBlock').language as string | null | undefined) ?? null,
+    }),
+  });
+  return (
+    <>
+      <ToolbarButton
+        title={state.inCodeBlock ? 'Lepas code block' : 'Code block'}
+        disabled={disabled}
+        active={state.inCodeBlock}
+        onClick={() => editor.chain().focus().toggleCodeBlock({ language: DEFAULT_CODE_LANGUAGE }).run()}
+      >
+        <SquareCode className="h-3.5 w-3.5" />
+      </ToolbarButton>
+      {state.inCodeBlock && (
+        <select
+          aria-label="Bahasa code block"
+          title="Bahasa code block"
+          disabled={disabled}
+          value={state.language ?? DEFAULT_CODE_LANGUAGE}
+          onMouseDown={(event) => event.stopPropagation()}
+          onChange={(event) => editor.chain().focus().updateAttributes('codeBlock', { language: event.target.value }).run()}
+          className="h-7 rounded-md border bg-background px-1.5 text-xs text-muted-foreground disabled:opacity-40"
+        >
+          {CODE_LANGUAGES.map((language) => (
+            <option key={language.value} value={language.value}>
+              {language.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </>
+  );
+}
+
 function ToolbarButtons({ editor, disabled }: { editor: Editor; disabled: boolean }) {
   return (
     <>
@@ -513,6 +556,7 @@ function ToolbarButtons({ editor, disabled }: { editor: Editor; disabled: boolea
       >
         {'</>'}
       </ToolbarButton>
+      <CodeBlockControls editor={editor} disabled={disabled} />
 
       <ToolbarSeparator />
 
@@ -603,6 +647,8 @@ export function RichTextEditor({
       extensions: [
         StarterKit.configure({
           heading: { levels: [1, 2, 3] },
+          // Diganti CodeBlockLowlight (pewarnaan sintaks + pilihan bahasa).
+          codeBlock: false,
           link: {
             openOnClick: false,
             autolink: linkOn,
@@ -614,6 +660,7 @@ export function RichTextEditor({
         }),
         TextAlign.configure({ types: ['heading', 'paragraph'] }),
         Underline,
+        CodeBlockLowlight.configure({ lowlight, defaultLanguage: DEFAULT_CODE_LANGUAGE }),
         Placeholder.configure({ placeholder: placeholder ?? 'Mulai menulis chapter di sini…' }),
         Image.configure({ inline: false, allowBase64: false }),
         TableKit.configure({ table: { resizable: false } }),

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { withSectionAnchors } from '@/lib/chapter-sections';
 import { withChapterMedia, type ChapterVideoPlayback } from '@/lib/chapter-media';
+import { highlightCodeBlocks } from '@/lib/code-highlight';
 import { useAuth } from '@/hooks/use-auth';
 import { buildCopyAttribution } from '@/lib/copy-attribution';
 import type { HighlightDto } from '@/lib/reader-types';
@@ -152,9 +153,13 @@ export function HighlightableChapter({
   // Gambar Chapter (konten edukasi, plan §5.1) dimuat malas — atribut
   // `loading` tidak disimpan di DB (di luar whitelist sanitizer), jadi
   // ditambahkan saat render. Tidak mengubah textContent → offset highlight aman.
+  // Code block diwarnai di sini (span hljs-*), juga tanpa mengubah textContent.
   const renderedKonten = useMemo(
     () =>
-      withChapterMedia(withSectionAnchors(konten.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"')), videos),
+      withChapterMedia(
+        withSectionAnchors(highlightCodeBlocks(konten).replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"')),
+        videos,
+      ),
     [konten, videos],
   );
 

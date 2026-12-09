@@ -452,3 +452,92 @@
 .ProseMirror div[data-block-type='calculator']::before { content: '🧮  Kalkulator · ' attr(data-block-title); }
 .ProseMirror div[data-block-type='quiz']::before { content: '❓  Kuis · ' attr(data-block-title); }
 .ProseMirror div[data-block-type='artifact']::before { content: '🔗  Artefak dari buku sebelumnya · ' attr(data-block-title); }
+
+/* Code block Chapter (pewarnaan sintaks lowlight/highlight.js, lihat src/lib/code-highlight.ts).
+ * Latar gelap tetap di semua tema reader supaya warna token selalu terbaca. `.reading-text`
+ * dipakai reader DAN editor Studio, jadi tampilannya sama di keduanya. */
+.reading-text pre {
+  margin: 1.25em 0;
+  padding: 0.875rem 1rem;
+  overflow-x: auto;
+  border-radius: 0.5rem;
+  background: #0d1117;
+  color: #e6edf3;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  line-height: 1.6;
+  text-indent: 0;
+  tab-size: 2;
+}
+.reading-text pre code {
+  display: block;
+  min-width: max-content;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: pre;
+}
+.reading-text pre .hljs-comment,
+.reading-text pre .hljs-quote {
+  color: #8b949e;
+  font-style: italic;
+}
+.reading-text pre .hljs-keyword,
+.reading-text pre .hljs-selector-tag,
+.reading-text pre .hljs-meta .hljs-keyword,
+.reading-text pre .hljs-doctag {
+  color: #ff7b72;
+}
+.reading-text pre .hljs-string,
+.reading-text pre .hljs-regexp,
+.reading-text pre .hljs-meta .hljs-string {
+  color: #a5d6ff;
+}
+.reading-text pre .hljs-number,
+.reading-text pre .hljs-literal,
+.reading-text pre .hljs-variable,
+.reading-text pre .hljs-template-variable,
+.reading-text pre .hljs-attr,
+.reading-text pre .hljs-attribute,
+.reading-text pre .hljs-selector-attr,
+.reading-text pre .hljs-selector-class,
+.reading-text pre .hljs-selector-id {
+  color: #79c0ff;
+}
+.reading-text pre .hljs-title,
+.reading-text pre .hljs-title.function_,
+.reading-text pre .hljs-section {
+  color: #d2a8ff;
+}
+.reading-text pre .hljs-title.class_,
+.reading-text pre .hljs-type,
+.reading-text pre .hljs-built_in,
+.reading-text pre .hljs-params {
+  color: #ffa657;
+}
+.reading-text pre .hljs-name,
+.reading-text pre .hljs-tag,
+.reading-text pre .hljs-selector-pseudo {
+  color: #7ee787;
+}
+.reading-text pre .hljs-symbol,
+.reading-text pre .hljs-bullet,
+.reading-text pre .hljs-link,
+.reading-text pre .hljs-meta {
+  color: #79c0ff;
+}
+.reading-text pre .hljs-addition {
+  color: #aff5b4;
+  background: #033a16;
+}
+.reading-text pre .hljs-deletion {
+  color: #ffdcd7;
+  background: #67060c;
+}
+.reading-text pre .hljs-emphasis {
+  font-style: italic;
+}
+.reading-text pre .hljs-strong {
+  font-weight: 700;
+}
