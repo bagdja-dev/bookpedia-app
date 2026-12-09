@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { getPlatformSlug } from '@/lib/platform';
+import { extractChapterSections } from '@/lib/chapter-sections';
 import { authedFetch, getPlatformConfig, publicFetch } from '@/lib/public-api';
 import { getSession } from '@/lib/session';
 import { buildSocialMetadata } from '@/lib/seo';
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: ChapterPageProps): Promise<Me
   // dibutuhkan di sini dan untuk Chapter terkunci memang tidak boleh diambil tanpa login.
   const [config, chapter] = await Promise.all([
     getPlatformConfig(platformSlug),
-    publicFetch<ChapterPreviewDto>(`/public/platforms/${platformSlug}/books/${slug}/chapters/${orderIndex}/preview`),
+    publicFetch<ChapterPreviewDto>(`/public/platforms/${platformSlug}/books/${slug}/chapters/${orderIndex}/preview`, { fresh: true }),
   ]);
   if (!chapter) {
     return { title: `Chapter tidak ditemukan — ${config.nama}` };
@@ -69,22 +70,20 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
   const platformSlug = await getPlatformSlug();
   const apiPath = `/public/platforms/${platformSlug}/books/${slug}/chapters/${orderIndex}`;
 
-  const [config, preview, bookDetail] = await Promise.all([
+  const [config, preview, publicBookDetail] = await Promise.all([
     getPlatformConfig(platformSlug),
-    publicFetch<ChapterPreviewDto>(`${apiPath}/preview`),
+    publicFetch<ChapterPreviewDto>(`${apiPath}/preview`, { fresh: true }),
     publicFetch<BookDetailDto>(`/public/platforms/${platformSlug}/books/${slug}`),
   ]);
 
-  if (!preview) {
-    notFound();
-  }
-
   let chapter: ChapterReadDto | null;
-  if (preview.isFree) {
-    chapter = await publicFetch<ChapterReadDto>(apiPath);
+  let bookDetail = publicBookDetail;
+  if (preview?.isFree) {
+    chapter = await publicFetch<ChapterReadDto>(apiPath, { fresh: true });
   } else {
     const { token } = await getSession();
     if (!token) {
+      if (!preview) notFound();
       redirect(`${chapterPath}/preview`);
     }
     const result = await authedFetch<ChapterReadDto>(apiPath, token);
@@ -92,12 +91,25 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
       // Token kedaluwarsa/tidak valid — login ulang lalu kembali ke Chapter ini.
       redirect(`/auth/login?next=${encodeURIComponent(chapterPath)}`);
     }
+    if (result.status === 403 && preview) {
+      // Book berbayar & pembaca belum punya akses (PAYMENT_REQUIRED).
+      redirect(`${chapterPath}/preview?paywall=1`);
+    }
     chapter = result.data;
+    // Book diturunkan karena monetisasi dimatikan: hanya pembeli yang bisa
+    // membuka (preview & detail publik 404) — ambil detail dengan token.
+    if (!preview && chapter && !bookDetail) {
+      bookDetail = (await authedFetch<BookDetailDto>(`/public/platforms/${platformSlug}/books/${slug}`, token)).data;
+    }
   }
 
   if (!chapter) {
     notFound();
   }
+
+  // Konten edukasi fase 2: daftar bagian (H2) & referensi Chapter.
+  const sections = extractChapterSections(chapter.konten);
+  const references = chapter.references ?? [];
 
   // Load books from the same series or collection/library
   let collectionBooks: BookCatalogDto[] = [];
@@ -163,6 +175,21 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
         {chapter.orderIndex}. {chapter.judul}
       </h1>
 
+      {config.enableChapterStructure && sections.length >= 2 && (
+        <details className="mb-8 rounded-xl border border-[var(--reader-border)] bg-[var(--reader-surface)] px-4 py-3 text-sm" open>
+          <summary className="cursor-pointer font-medium text-[var(--reader-foreground)]">Daftar bagian ({sections.length})</summary>
+          <ol className="mt-3 space-y-1.5 pl-1">
+            {sections.map((section, index) => (
+              <li key={section.id}>
+                <a href={`#${section.id}`} className="text-[var(--reader-muted)] hover:text-[var(--reader-terracotta)]">
+                  {index + 1}. {section.title}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+
       <HighlightableChapter
         key={chapter.id}
         chapterId={chapter.id}
@@ -174,7 +201,44 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
           attributionMaxChars: config.copyAttributionMaxChars,
         }}
         className="reading-text chapter-content text-[var(--reader-foreground)]"
+        attachmentBasePath={`/public/platforms/${encodeURIComponent(platformSlug)}/books/${encodeURIComponent(slug)}/chapters/${chapter.orderIndex}/attachments`}
+        blocks={chapter.blocks ?? []}
+        blockContext={{ platformSlug, bookSlug: slug, orderIndex: chapter.orderIndex }}
+        blocksEnabled={config.enableInteractiveBlock}
+        videos={chapter.videos}
+        loginHref={`/auth/login?next=${encodeURIComponent(chapterPath)}`}
       />
+
+      {references.length > 0 && (
+        <section aria-labelledby="chapter-references" className="mt-10 border-t border-[var(--reader-border)] pt-6">
+          <h2 id="chapter-references" className="mb-3 text-base font-semibold text-[var(--reader-foreground)]">
+            Referensi
+          </h2>
+          <ol className="space-y-2 text-sm text-[var(--reader-muted)]">
+            {references.map((reference) => (
+              <li key={reference.id} className="flex gap-2">
+                <span className="shrink-0 font-medium">[{reference.orderIndex}]</span>
+                <span className="min-w-0 break-words">
+                  {[reference.author, reference.year !== null ? `(${reference.year})` : null].filter(Boolean).join(' ')}
+                  {(reference.author || reference.year !== null) && '. '}
+                  <em>{reference.title}</em>
+                  {reference.publisher && `. ${reference.publisher}`}
+                  {reference.pages && `, hlm. ${reference.pages}`}
+                  {reference.doi && `. doi:${reference.doi}`}
+                  {reference.url && (
+                    <>
+                      {'. '}
+                      <a href={reference.url} target="_blank" rel="noopener nofollow ugc" className="underline underline-offset-2 hover:text-[var(--reader-terracotta)]">
+                        Tautan
+                      </a>
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       {config.enableRating && config.ratingMode === 'chapter' && (
         <div className="mt-10 flex flex-col items-start gap-2 border-t border-[var(--reader-border)] pt-6">

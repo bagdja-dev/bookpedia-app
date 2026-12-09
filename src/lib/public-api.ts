@@ -66,6 +66,16 @@ const PLATFORM_CONFIG_FALLBACK: PlatformProfileDto = {
   enableComment: true,
   enableShare: true,
   blockContentCopy: false,
+  enableChapterImage: false,
+  enableChapterTable: false,
+  enableChapterLink: false,
+  enableChapterStructure: false,
+  enableChapterAttachment: false,
+  enableInteractiveBlock: false,
+  allowManualFreeChapter: false,
+  enableChapterVideo: false,
+  monetizationEnabled: false,
+  chapterTemplate: [],
   copyAttributionEnabled: true,
   copyAttributionMaxChars: 200,
   chapterPreviewMaxChars: 400,
@@ -92,14 +102,24 @@ const PLATFORM_CONFIG_FALLBACK: PlatformProfileDto = {
  * di halaman detail (Library/Book/Chapter) memanggil `notFound()` dari
  * `next/navigation` saat menerima `null`; pemanggil di halaman katalog
  * (list, tidak pernah 404) menampilkan state kosong/error ringan.
+ *
+ * `fresh: true` = tanpa cache. Dipakai isi & preview Chapter: cache ISR yang
+ * gagal diperbarui (API menjawab 404 setelah Book diturunkan) TIDAK diganti
+ * Next, sehingga salinan lama — isi versi lama, status gratis lama — terus
+ * disajikan ke semua pengunjung.
  */
-export async function publicFetch<T>(path: string): Promise<T | null> {
+export async function publicFetch<T>(path: string, options: { fresh?: boolean } = {}): Promise<T | null> {
   try {
-    const res = await fetch(`${API_BASE}${path}`, {
-      // ISR — konten publik cukup segar tiap 60 detik, tidak perlu
-      // full-dynamic per request seperti rute Studio.
-      next: { revalidate: 60 },
-    });
+    const res = await fetch(
+      `${API_BASE}${path}`,
+      options.fresh
+        ? { cache: 'no-store' }
+        : {
+            // ISR — konten publik cukup segar tiap 60 detik, tidak perlu
+            // full-dynamic per request seperti rute Studio.
+            next: { revalidate: 60 },
+          },
+    );
 
     if (res.status === 404) {
       return null;
@@ -190,6 +210,16 @@ export const getPlatformConfig = cache(async (platformSlug: string): Promise<Pla
     enableComment: config.enableComment ?? PLATFORM_CONFIG_FALLBACK.enableComment,
     enableShare: config.enableShare ?? PLATFORM_CONFIG_FALLBACK.enableShare,
     blockContentCopy: config.blockContentCopy ?? PLATFORM_CONFIG_FALLBACK.blockContentCopy,
+    enableChapterImage: config.enableChapterImage ?? PLATFORM_CONFIG_FALLBACK.enableChapterImage,
+    enableChapterTable: config.enableChapterTable ?? PLATFORM_CONFIG_FALLBACK.enableChapterTable,
+    enableChapterLink: config.enableChapterLink ?? PLATFORM_CONFIG_FALLBACK.enableChapterLink,
+    enableChapterStructure: config.enableChapterStructure ?? PLATFORM_CONFIG_FALLBACK.enableChapterStructure,
+    enableChapterAttachment: config.enableChapterAttachment ?? PLATFORM_CONFIG_FALLBACK.enableChapterAttachment,
+    enableInteractiveBlock: config.enableInteractiveBlock ?? PLATFORM_CONFIG_FALLBACK.enableInteractiveBlock,
+    allowManualFreeChapter: config.allowManualFreeChapter ?? PLATFORM_CONFIG_FALLBACK.allowManualFreeChapter,
+    enableChapterVideo: config.enableChapterVideo ?? PLATFORM_CONFIG_FALLBACK.enableChapterVideo,
+    monetizationEnabled: config.monetizationEnabled ?? PLATFORM_CONFIG_FALLBACK.monetizationEnabled,
+    chapterTemplate: config.chapterTemplate ?? PLATFORM_CONFIG_FALLBACK.chapterTemplate,
     copyAttributionEnabled: config.copyAttributionEnabled ?? PLATFORM_CONFIG_FALLBACK.copyAttributionEnabled,
     copyAttributionMaxChars: config.copyAttributionMaxChars ?? PLATFORM_CONFIG_FALLBACK.copyAttributionMaxChars,
     chapterPreviewMaxChars: config.chapterPreviewMaxChars ?? PLATFORM_CONFIG_FALLBACK.chapterPreviewMaxChars,

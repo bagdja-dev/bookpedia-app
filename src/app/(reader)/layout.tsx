@@ -64,7 +64,7 @@ export default async function ReaderLayout({ children }: { children: ReactNode }
         }
       `}</style>
 
-      <header className="sticky top-0 z-10 border-b border-[var(--reader-header-border,var(--reader-border))] bg-[var(--reader-header-bg,var(--reader-surface))]/95 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b print:hidden border-[var(--reader-header-border,var(--reader-border))] bg-[var(--reader-header-bg,var(--reader-surface))]/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
           <Link
             href="/"
@@ -81,14 +81,14 @@ export default async function ReaderLayout({ children }: { children: ReactNode }
           <SearchBar />
 
           <div className="ml-auto flex items-center gap-3">
-            <ReaderAuthNav lockStudio={config.lockStudio} />
+            <ReaderAuthNav lockStudio={config.lockStudio} showWorkbook={config.enableInteractiveBlock} platformSlug={slug} />
           </div>
         </div>
       </header>
 
       <main className="flex-1">{children}</main>
 
-      <footer className="border-t border-[var(--reader-border)] bg-[var(--reader-footer-bg,transparent)] px-4 py-6 text-center text-xs text-[var(--reader-footer-text,var(--reader-muted))] sm:px-6">
+      <footer className="border-t border-[var(--reader-border)] print:hidden bg-[var(--reader-footer-bg,transparent)] px-4 py-6 text-center text-xs text-[var(--reader-footer-text,var(--reader-muted))] sm:px-6">
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
           <span>{config.nama} — Baca &amp; tulis cerita, oleh Bagdja.</span>
           <Link href="/about" className="underline underline-offset-2 hover:opacity-80">

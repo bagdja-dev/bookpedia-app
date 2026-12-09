@@ -1,3 +1,4 @@
+import type { PublicInteractiveBlock } from '@/lib/interactive-blocks';
 /**
  * Kontrak endpoint PUBLIK `bookpedia-api` (prefix `/public/`) — lihat
  * plan/bookpedia/execution-plan.md Fase 2. JANGAN diubah sepihak dari sisi
@@ -227,7 +228,8 @@ export interface PlatformProfileDto {
   notificationSoundUrl: string | null;
   colors: PlatformColors;
   lockStudio: boolean;
-  studioEditMode: 'auto' | 'manual';
+  /** `both` = auto save + tombol Simpan tampil bersamaan. */
+  studioEditMode: 'auto' | 'manual' | 'both';
   rendererKey: string;
   adSlots: PlatformAdSlots;
   donation: PublicDonationSettings | null;
@@ -256,6 +258,26 @@ export interface PlatformProfileDto {
   enableShare: boolean;
   /** Perlindungan konten — blok klik kanan + salin/potong di isi Chapter. */
   blockContentCopy: boolean;
+  /** Konten Chapter — gambar diizinkan di isi Chapter (diatur admin, default false). */
+  enableChapterImage: boolean;
+  /** Konten Chapter — tabel diizinkan di isi Chapter (default false). */
+  enableChapterTable: boolean;
+  /** Konten Chapter — tautan diizinkan di isi Chapter (default false). */
+  enableChapterLink: boolean;
+  /** Konten Chapter fase 2 — template bab, navigasi bagian, callout berlabel, referensi. */
+  enableChapterStructure: boolean;
+  /** Konten Chapter fase 2 — lampiran file unduhan (privat). */
+  enableChapterAttachment: boolean;
+  /** Konten Chapter fase 3 — blok interaktif, Workbook, Tugas Pembaca. */
+  enableInteractiveBlock: boolean;
+  /** Penulis boleh menggratiskan chapter tertentu di luar batas (cuplikan). OFF = hanya maxFreeChapters. */
+  allowManualFreeChapter: boolean;
+  /** Konten Chapter fase 4 — video unggahan (privat) & embed YouTube. */
+  enableChapterVideo: boolean;
+  /** Monetisasi Platform aktif. false → menu Penjualan Studio disembunyikan (URL tetap bisa dibuka). */
+  monetizationEnabled: boolean;
+  /** Template anatomi bab efektif Platform. */
+  chapterTemplate: ChapterTemplateSection[];
   /** Perlindungan konten — atribusi (potongan + tautan sumber) saat isi Chapter disalin. */
   copyAttributionEnabled: boolean;
   /** Panjang maksimal potongan yang tersalin saat atribusi aktif. */
@@ -400,6 +422,8 @@ export interface LibraryProfileDto {
   seoSuffix: string | null;
   createdAt: string;
   books: BookCatalogDto[];
+  /** Book diturunkan karena monetisasi dimatikan — hanya pembeli yang bisa melihat. */
+  unavailableBookCount?: number;
 }
 
 export interface BookChapterSummary {
@@ -422,6 +446,18 @@ export interface SeriesPublicDetailDto {
   id: string;
   nama: string;
   books: BookCatalogDto[];
+  /** Book diturunkan karena monetisasi dimatikan — hanya pembeli yang bisa melihat. */
+  unavailableBookCount?: number;
+}
+
+/** `GET /public/platforms/:slug/me/{series|libraries}/:id/books`. */
+export interface AccessibleBookDto extends BookCatalogDto {
+  /** Diturunkan dari katalog karena monetisasi dimatikan; tetap bisa dibaca pembeli. */
+  hiddenFromCatalog: boolean;
+}
+
+export interface MyAccessibleBooksDto {
+  books: AccessibleBookDto[];
 }
 
 export interface BookDetailDto {
@@ -547,4 +583,81 @@ export interface ChapterReadDto {
   likeCount: number;
   /** Total komentar Chapter ini, termasuk balasan. */
   commentCount: number;
+  /** Konten edukasi fase 2 — referensi Chapter (kosong bila tidak ada; opsional untuk API lama). */
+  references?: ChapterReference[];
+  /** Konten edukasi fase 3 — blok interaktif aktif (render di `div[data-block-id]`). */
+  blocks?: PublicInteractiveBlock[];
+  /** Konten edukasi fase 4 — URL putar sementara per `data-video-id`. */
+  videos?: Record<string, { url: string; posterUrl: string | null; expiresIn: number }>;
+}
+
+/** Monetisasi pembaca — sinkron dengan bookpedia-api `monetization/dto/purchase.dto.ts`. */
+export type ContentScopeTypeDto = 'library' | 'series' | 'book';
+export type ContentPlanDto = 'monthly' | 'yearly' | 'lifetime';
+export type ContentOrderStatusDto = 'INITIALIZING' | 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'CANCELLED';
+
+export interface ContentOfferDto {
+  scopeType: ContentScopeTypeDto;
+  scopeId: string;
+  scopeTitle: string;
+  plan: ContentPlanDto;
+  price: number;
+  currency: string;
+}
+
+/** Respons GET …/books/:slug/offers dan …/series/:id/offers (bentuk sama, lihat SeriesOffersResponseDto API). */
+export interface BookOffersDto {
+  monetized: boolean;
+  isOwner: boolean;
+  access: { scopeType: ContentScopeTypeDto; expiresAt: string | null } | null;
+  offers: ContentOfferDto[];
+}
+
+export type SeriesOffersDto = BookOffersDto;
+
+export interface PurchaseStatusDto {
+  status: ContentOrderStatusDto;
+  accessGranted: boolean;
+  scopeType: ContentScopeTypeDto;
+  scopeId: string;
+  itemTitle: string;
+  continuePath: string | null;
+}
+
+export interface MyPurchasesDto {
+  entitlements: Array<{
+    scopeType: ContentScopeTypeDto;
+    scopeId: string;
+    scopeTitle: string;
+    expiresAt: string | null;
+    active: boolean;
+    path: string | null;
+  }>;
+  orders: Array<{
+    id: string;
+    itemTitle: string;
+    price: number;
+    status: ContentOrderStatusDto;
+    createdAt: string;
+    paidAt: string | null;
+  }>;
+}
+
+/** Satu bagian template anatomi bab (Pengaturan Platform → Konten Chapter). */
+export interface ChapterTemplateSection {
+  title: string;
+  hint: string;
+}
+
+/** Referensi/sumber Chapter (konten edukasi fase 2). */
+export interface ChapterReference {
+  id: string;
+  orderIndex: number;
+  title: string;
+  author: string | null;
+  publisher: string | null;
+  year: number | null;
+  url: string | null;
+  doi: string | null;
+  pages: string | null;
 }

@@ -56,6 +56,11 @@ function BookGrid({ books }: { books: Book[] }) {
               <Badge variant={book.publishedAt ? 'default' : 'secondary'}>
                 {book.publishedAt ? 'Published' : 'Belum Dipublish'}
               </Badge>
+              {book.unpublishedReason === 'monetization_disabled' && (
+                <Badge variant="destructive" title="Admin Platform mematikan monetisasi. Terbitkan ulang untuk tampil sebagai Book gratis.">
+                  Diturunkan: monetisasi dimatikan
+                </Badge>
+              )}
               {book.genre && (
                 <Badge variant="outline" className="text-muted-foreground">
                   {book.genre.nama}

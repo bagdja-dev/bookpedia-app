@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, ChevronLeft, ChevronRight, LayoutDashboard, Library, MessageCircle, Rows3, Settings, FileText } from 'lucide-react';
+import { BadgeDollarSign, BookOpen, ChevronLeft, ChevronRight, ClipboardCheck, LayoutDashboard, Library, MessageCircle, Rows3, Settings, FileText } from 'lucide-react';
+
+import { usePlatformContext } from '@/context/platform-context';
 
 import { cn } from '@/lib/utils';
 
@@ -10,7 +12,10 @@ const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/dashboard/books', label: 'Book & Chapter', icon: Library },
   { href: '/dashboard/series', label: 'Series', icon: Rows3 },
+  // Disembunyikan saat monetisasi Platform OFF; /dashboard/monetization/sales tetap bisa dibuka lewat URL.
+  { href: '/dashboard/monetization/sales', label: 'Penjualan', icon: BadgeDollarSign, requiresMonetization: true },
   { href: '/dashboard/inbox', label: 'Inbox', icon: MessageCircle },
+  { href: '/dashboard/assignments', label: 'Tugas Pembaca', icon: ClipboardCheck, requiresInteractive: true },
   { href: '/dashboard/disclaimer-templates', label: 'Template Disclaimer', icon: FileText },
 ];
 
@@ -27,6 +32,13 @@ interface SidebarProps {
 
 export function Sidebar({ title, icon, isOpen, onClose, collapsed, onToggleCollapsed }: SidebarProps) {
   const pathname = usePathname();
+  const { config } = usePlatformContext();
+  // Konten edukasi fase 3 — menu Tugas Pembaca hanya bila Platform mengaktifkan blok interaktif.
+  const navItems = NAV_ITEMS.filter(
+    (item) =>
+      (!('requiresInteractive' in item) || config.enableInteractiveBlock) &&
+      (!('requiresMonetization' in item) || config.monetizationEnabled),
+  );
 
   return (
     <>
@@ -53,7 +65,7 @@ export function Sidebar({ title, icon, isOpen, onClose, collapsed, onToggleColla
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 p-3">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const active = pathname.startsWith(item.href);
             const Icon = item.icon;
             return (

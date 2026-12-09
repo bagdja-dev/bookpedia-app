@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
 import { CoverImageUpload } from '@/components/cover-image-upload';
+import { MonetizeButton } from '@/components/monetize-button';
 import { AccordionSection } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -74,9 +75,12 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-lg">
       <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">Pengaturan Library</CardTitle>
-          <CardDescription>Kelola identitas Library kamu yang tampil di halaman publik.</CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+          <div className="min-w-0 space-y-1.5">
+            <CardTitle className="text-xl">Pengaturan Library</CardTitle>
+            <CardDescription>Kelola identitas Library kamu yang tampil di halaman publik.</CardDescription>
+          </div>
+          <MonetizeButton scopeType="library" />
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">

@@ -5,6 +5,7 @@ import { Activity, BookOpen, Eye, Heart, MessageCircle, Plus, Star, TrendingUp, 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { LoadingSpinner } from '@/components/loading-spinner';
+import { WalletBalanceCard } from '@/components/wallet-balance-card';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { apiClient } from '@/lib/api-client';
@@ -80,6 +81,8 @@ export default function DashboardIndexPage() {
         </div>
         <Button asChild><Link href="/dashboard/books"><Plus className="h-4 w-4" /> Kelola Book</Link></Button>
       </div>
+
+      <WalletBalanceCard />
 
       <section className="grid gap-6 lg:grid-cols-2">
         <Card>

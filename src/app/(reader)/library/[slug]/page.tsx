@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
-import { BookMasonryGrid } from '@/components/reader/book-masonry-grid';
+import { ScopeBookList } from '@/components/reader/scope-book-list';
 import { SafeImage } from '@/components/safe-image';
 import { getPlatformSlug } from '@/lib/platform';
 import { getPlatformConfig, publicFetch } from '@/lib/public-api';
@@ -98,20 +98,17 @@ export default async function LibraryProfilePage({ params }: LibraryPageProps) {
       </div>
 
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        {library.books.length === 0 ? (
-          <p className="rounded-lg border border-[var(--reader-border)] bg-[var(--reader-surface)] px-4 py-8 text-center text-sm text-[var(--reader-muted)]">
-            Belum ada cerita yang diterbitkan Library ini.
-          </p>
-        ) : (
-          <BookMasonryGrid
-            books={library.books}
-            platformSlug={platformSlug}
-            showStatus
-            showRating={config.enableRating}
-            showLike={config.enableLike}
-            showComment={config.enableComment}
-          />
-        )}
+        <ScopeBookList
+          scope={{ type: 'library', id: library.id }}
+          platformSlug={platformSlug}
+          books={library.books}
+          unavailableBookCount={library.unavailableBookCount ?? 0}
+          emptyText="Belum ada cerita yang diterbitkan Library ini."
+          unavailableText="Cerita di Library ini sedang tidak tersedia."
+          showRating={config.enableRating}
+          showLike={config.enableLike}
+          showComment={config.enableComment}
+        />
       </div>
     </div>
   );

@@ -121,6 +121,8 @@ export interface Book {
   originalLink: string | null;
   /** Saklar publikasi level Book, terpisah dari `status` di atas dan dari status publish per-Chapter. */
   publishedAt: string | null;
+  /** Alasan Book diturunkan sistem, mis. `monetization_disabled` (admin mematikan monetisasi). */
+  unpublishedReason: string | null;
   /** Fase 5 (SEO) — override "Maximum Free Chapter" Platform. null = ikut kebijakan Platform. */
   maxFreeChapters: number | null;
   seoTitle: string | null;
@@ -219,6 +221,8 @@ export interface Chapter {
   konten: string | null;
   orderIndex: number;
   status: ChapterStatus;
+  /** Digratiskan manual oleh penulis di luar batas chapter gratis (cuplikan). */
+  isFree: boolean;
   contentVersion: number;
   publishedAt: string | null;
   /** Fase 7 — total dibaca Chapter ini, read-only. */
@@ -230,6 +234,11 @@ export interface Chapter {
   ratingCount: number;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Hanya di respons create/update: jenis elemen yang dibuang API saat menyimpan
+   * (fitur Konten Chapter nonaktif, atau gambar dari luar storage Bagdja).
+   */
+  removedDisabledElements?: Array<'image' | 'table' | 'link' | 'external_image' | 'callout' | 'attachment' | 'interactive_block' | 'video'>;
 }
 
 export interface CreateChapterPayload {
@@ -335,4 +344,109 @@ export interface UpdateDisclaimerTemplatePayload {
 
 export interface DeletedResponse {
   deleted: boolean;
+}
+
+/** Monetisasi — sinkron dengan bookpedia-api `dto/studio-pricing.dto.ts`. */
+export type ContentScopeType = 'library' | 'series' | 'book';
+export type ContentPlan = 'monthly' | 'yearly' | 'lifetime';
+
+export interface ContentPrice {
+  id: string;
+  scopeType: ContentScopeType;
+  scopeId: string;
+  plan: ContentPlan;
+  price: number;
+  currency: string;
+  isActive: boolean;
+  authorAmount: number;
+  updatedAt: string;
+}
+
+export interface StudioMonetization {
+  libraryId: string;
+  platformEnabled: boolean;
+  allowLibrarySubscription: boolean;
+  allowSeriesSubscription: boolean;
+  allowBookPurchase: boolean;
+  authorSharePercentage: number | null;
+  partnerReady: boolean;
+  prices: ContentPrice[];
+  allFreeBookIds: string[];
+  /** Book tanpa chapter berbayar terbit — harga tersimpan tapi belum ditawarkan. */
+  noPaidChapterBookIds: string[];
+  /** Series Studio tanpa Book terbit yang punya chapter berbayar. */
+  noPaidChapterSeriesIds: string[];
+  libraryHasPaidChapter: boolean;
+  minPrice: number;
+  maxPrice: number;
+}
+
+export interface UpsertContentPricePayload {
+  scopeType: ContentScopeType;
+  scopeId: string;
+  plan: ContentPlan;
+  price: number;
+}
+
+/** Laporan monetisasi — sinkron dengan bookpedia-api `dto/report.dto.ts`. */
+export type ContentOrderStatus = 'INITIALIZING' | 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'CANCELLED';
+
+export interface ContentOrderReportItem {
+  id: string;
+  libraryId: string;
+  libraryName: string;
+  itemTitle: string;
+  scopeType: ContentScopeType;
+  plan: ContentPlan;
+  price: number;
+  authorAmount: number;
+  authorSharePercentage: number;
+  status: ContentOrderStatus;
+  accessGranted: boolean;
+  paymentRequestId: string | null;
+  createdAt: string;
+  paidAt: string | null;
+}
+
+export interface ContentOrderReportPage {
+  data: ContentOrderReportItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface StudioSales {
+  summary: {
+    paidCount: number;
+    grossAmount: number;
+    authorAmount: number;
+    authorAmountLast30Days: number;
+    activeReaders: number;
+  };
+  orders: ContentOrderReportPage;
+}
+
+/** Lampiran file Chapter (konten edukasi fase 2) — file privat di storage. */
+export interface ChapterAttachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface ChapterAttachmentDownloadUrl {
+  url: string;
+  expiresIn: number;
+}
+
+/** `GET /me/wallet` — ringkasan wallet personal IDR (detail di Bagdja Pay). */
+export interface MyWalletDto {
+  walletId: string;
+  currency: string;
+  balance: number;
+  heldBalance: number;
+  withdrawalHeldBalance: number;
+  /** Halaman dompet Bagdja Pay: riwayat, top up, tarik dana. */
+  walletUrl: string;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect, useRef, useState } from 'react';
+import { use, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -25,10 +25,49 @@ import { Button } from '@/components/ui/button';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { CHAPTER_STATUS_LABEL, CHAPTER_STATUS_VARIANT } from '@/lib/status';
-import type { Chapter } from '@/lib/types';
+import type { Chapter, ChapterAttachment } from '@/lib/types';
+import type { ChapterBlockApi } from '@/components/rich-text-editor';
+import type { LibraryArtifactKey, StudioInteractiveBlock } from '@/lib/interactive-blocks';
+import { uploadChapterVideo } from '@/lib/chapter-video-upload';
+import { ChapterReferencesButton } from '@/components/editor/chapter-references-dialog';
 import { usePlatformContext } from '@/context/platform-context';
 
 const AUTOSAVE_DELAY_MS = 2000;
+
+const REMOVED_ELEMENT_LABEL: Record<NonNullable<Chapter['removedDisabledElements']>[number], string> = {
+  image: 'gambar baru',
+  table: 'tabel baru/berubah',
+  link: 'tautan baru',
+  external_image: 'gambar dari luar storage Bagdja',
+  callout: 'kotak berlabel baru/berubah',
+  attachment: 'lampiran yang bukan milik Chapter ini',
+  interactive_block: 'blok interaktif baru/yang bukan milik Chapter ini',
+  video: 'video baru/yang bukan milik Chapter ini',
+};
+
+async function uploadChapterAttachment(bookId: string, chapterId: string, file: File): Promise<ChapterAttachment> {
+  if (file.size > 20 * 1024 * 1024) throw new Error('Ukuran lampiran maksimal 20MB.');
+  const form = new FormData();
+  form.append('bookId', bookId);
+  form.append('chapterId', chapterId);
+  form.append('file', file);
+  const res = await fetch('/api/chapter-attachments', { method: 'POST', body: form });
+  const data = (await res.json().catch(() => null)) as (ChapterAttachment & { error?: string }) | null;
+  if (!res.ok || !data) throw new Error(data?.error ?? 'Gagal mengunggah lampiran.');
+  return data;
+}
+
+/**
+ * API membuang elemen dari fitur Konten Chapter yang nonaktif (plan E-D3/E-D8).
+ * Tampilkan peringatan dan kembalikan `true` bila isi editor perlu disamakan
+ * dengan versi tersimpan.
+ */
+function reportRemovedElements(chapter: Chapter): boolean {
+  const removed = chapter.removedDisabledElements ?? [];
+  if (removed.length === 0) return false;
+  toast.warning(`Sebagian isi tidak disimpan: ${removed.map((key) => REMOVED_ELEMENT_LABEL[key]).join(', ')}. Fitur ini tidak diizinkan di Platform.`);
+  return true;
+}
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -69,6 +108,23 @@ export default function ChapterEditorPage({
   const router = useRouter();
   const { config } = usePlatformContext();
   const isManualMode = config.studioEditMode === 'manual';
+  // Mode `both`: auto save tetap jalan, tombol Simpan juga tampil untuk simpan seketika.
+  const isAutoWithSaveButton = config.studioEditMode === 'both';
+
+  // Blok interaktif Chapter ini (konten edukasi fase 3) — dibuat via API, penandanya di HTML.
+  const blockApi = useMemo<ChapterBlockApi>(() => {
+    const base = `/books/${bookId}/chapters/${chapterId}/blocks`;
+    return {
+      list: () => apiClient<StudioInteractiveBlock[]>(base),
+      create: (draft) => apiClient<StudioInteractiveBlock>(base, { method: 'POST', body: JSON.stringify(draft) }),
+      update: (id, draft) =>
+        apiClient<StudioInteractiveBlock>(`${base}/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ title: draft.title, config: draft.config, ...(draft.artifactKey !== undefined ? { artifactKey: draft.artifactKey } : {}) }),
+        }),
+      artifactKeys: () => apiClient<LibraryArtifactKey[]>('/libraries/me/artifact-keys'),
+    };
+  }, [bookId, chapterId]);
 
   const [chapters, setChapters] = useState<Chapter[] | null>(null);
   const [chapter, setChapter] = useState<Chapter | null>(null);
@@ -83,6 +139,8 @@ export default function ChapterEditorPage({
   const [deletingChapterId, setDeletingChapterId] = useState<string | null>(null);
 
   const skipAutosaveRef = useRef(true);
+  // Timer autosave yang sedang menunggu — dibatalkan saat penulis klik Simpan (mode `both`).
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Daftar Chapter untuk sidebar mini-navigasi — cukup dimuat sekali per Book.
   useEffect(() => {
@@ -138,6 +196,7 @@ export default function ChapterEditorPage({
     if (!chapter) return;
 
     const timer = setTimeout(() => {
+      autosaveTimerRef.current = null;
       (async () => {
         setSaveStatus('saving');
         try {
@@ -147,6 +206,11 @@ export default function ChapterEditorPage({
           });
           setChapter(updated);
           setChapters((prev) => prev?.map((c) => (c.id === updated.id ? updated : c)) ?? prev);
+          if (reportRemovedElements(updated)) {
+            // Samakan editor dengan isi tersimpan tanpa memicu autosave ulang.
+            skipAutosaveRef.current = true;
+            setKonten(updated.konten ?? '');
+          }
           setSaveStatus('saved');
         } catch (err) {
           setSaveStatus('error');
@@ -154,13 +218,22 @@ export default function ChapterEditorPage({
         }
       })();
     }, AUTOSAVE_DELAY_MS);
+    autosaveTimerRef.current = timer;
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      autosaveTimerRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [judul, konten]);
 
   async function handleManualSave() {
     if (!chapter) return;
+    // Mode `both`: simpan sekarang, jadi autosave yang masih menunggu tidak perlu jalan lagi.
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
     setSaveStatus('saving');
     try {
       const updated = await apiClient<Chapter>(`/books/${bookId}/chapters/${chapterId}`, {
@@ -169,8 +242,14 @@ export default function ChapterEditorPage({
       });
       setChapter(updated);
       setChapters((prev) => prev?.map((c) => (c.id === updated.id ? updated : c)) ?? prev);
+      if (reportRemovedElements(updated)) {
+        // Samakan editor dengan isi tersimpan tanpa memicu autosave ulang.
+        skipAutosaveRef.current = true;
+        setKonten(updated.konten ?? '');
+      }
       setSaveStatus('saved');
-      setIsEditing(false);
+      // Mode manual kembali ke baca saja; mode `both` tetap bisa langsung lanjut mengetik.
+      if (isManualMode) setIsEditing(false);
       toast.success('Draft berhasil disimpan.');
     } catch (err) {
       setSaveStatus('error');
@@ -274,7 +353,8 @@ export default function ChapterEditorPage({
         <SaveIndicator status={saveStatus} />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <ChapterReferencesButton bookId={bookId} chapterId={chapterId} editable={config.enableChapterStructure} />
         {isManualMode && (
           <Button
             variant={isEditing ? 'default' : 'outline'}
@@ -293,6 +373,17 @@ export default function ChapterEditorPage({
                 Edit
               </>
             )}
+          </Button>
+        )}
+        {isAutoWithSaveButton && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={saveStatus === 'saving'}
+            onClick={handleManualSave}
+          >
+            <Save className="mr-1.5 h-3.5 w-3.5" />
+            {saveStatus === 'saving' ? 'Menyimpan…' : 'Simpan'}
           </Button>
         )}
         <Button
@@ -327,7 +418,25 @@ export default function ChapterEditorPage({
 
   const editorArea = (
     <div className="flex flex-1 flex-col gap-3 overflow-hidden px-4 pb-4 sm:px-8 sm:pb-8">
-      <RichTextEditor value={konten} onChange={setKonten} disabled={!isEditing} className="flex-1" />
+      <RichTextEditor
+        value={konten}
+        onChange={setKonten}
+        disabled={!isEditing}
+        className="flex-1"
+        features={{
+          image: config.enableChapterImage,
+          table: config.enableChapterTable,
+          link: config.enableChapterLink,
+          structure: config.enableChapterStructure,
+          attachment: config.enableChapterAttachment,
+          interactive: config.enableInteractiveBlock,
+          video: config.enableChapterVideo,
+        }}
+        onUploadVideo={(file, onProgress) => uploadChapterVideo(bookId, chapterId, file, onProgress)}
+        blockApi={blockApi}
+        template={config.chapterTemplate}
+        onUploadAttachment={(file) => uploadChapterAttachment(bookId, chapterId, file)}
+      />
     </div>
   );
 
